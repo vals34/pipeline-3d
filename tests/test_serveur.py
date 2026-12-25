@@ -1,4 +1,4 @@
-import gzip, http.client, json, os, pathlib, socket, subprocess, sys, tempfile, time, unittest
+import gzip, http.client, json, os, pathlib, re, socket, subprocess, sys, tempfile, time, unittest
 R = pathlib.Path(__file__).resolve().parent.parent; O = "https://exemple.test"
 
 class Serveur(unittest.TestCase):
@@ -20,6 +20,11 @@ class Serveur(unittest.TestCase):
         r, b = self.req("GET", "/", Accept_Encoding="gzip"); self.assertEqual(r.status, 200); self.assertIn(b"<title>", gzip.decompress(b)); self.assertIn("script-src 'self'", r.getheader("Content-Security-Policy"))
         self.assertEqual(self.req("GET", "/", If_None_Match=r.getheader("ETag"))[0].status, 304)
         self.assertEqual(self.req("GET", "/data.json")[1], b'{"a":1}'); self.assertTrue((self.b / "vu").exists())
+    def test_versions(self):
+        p = getattr(self, "prefixe", ""); h = self.req("GET", p + "/")[1].decode(); l = re.findall(r'(?:href|src)="(v-[0-9a-f]{12}/[^"]+)"', h); self.assertEqual(sorted(x.split("/", 1)[1] for x in l), ["app.js", "icone.svg", "style.css", "vendor/virgil.woff2"])
+        for x in l + [l[0].split("/")[0] + "/scene.js"]: r = self.req("GET", f"{p}/{x}")[0]; self.assertEqual((r.status, "immutable" in r.getheader("Cache-Control")), (200, True))
+        self.assertEqual(self.req("GET", p + "/")[0].getheader("Cache-Control"), "no-cache")
+        for x in ("/v-000000000000/app.js", "/" + l[0].split("/")[0] + "/../secret.json", "/" + l[0].split("/")[0] + "/data.json"): r = self.req("GET", p + x)[0]; self.assertEqual((r.status, r.getheader("Cache-Control")), (404, "no-store"))
     def test_chemins_interdits(self):
         for u in ("/../secret.json", "/%2e%2e/secret.json", "//etc/passwd", "/.git/config", "/absent.js", "/vendor", "/boite"):
             with self.subTest(u): self.assertEqual(self.req("GET", u)[0].status, 404)
@@ -39,6 +44,7 @@ class Vitrine(Serveur):
 
 class Espace(Serveur):
     """Sous /moi : rien ne répond en dehors du chemin protégé."""
+    prefixe = "/moi"
     def env(self): return {"BOITE": str(self.b), "PREFIXE": "/moi"}
     def test_page(self):
         r = self.req("GET", "/moi")[0]; self.assertEqual((r.status, r.getheader("Location")), (308, "/moi/")); self.assertEqual([self.req("GET", u)[0].status for u in ("/moi/", "/moi/app.js", "/moi/data.json")], [200] * 3)

@@ -1,7 +1,7 @@
 """Sert la page et reçoit ses actions. Ne connaît aucun jeton : une action est un fichier déposé dans /boite.
 Deux usages : la vitrine (sans BOITE : lecture seule, données publiques) et l'espace du propriétaire (BOITE + PREFIXE),
 à placer derrière une authentification (ici, le code d'accès de Traefik)."""
-import collections, gzip, json, os, pathlib, secrets, threading, time
+import collections, gzip, hashlib, json, os, pathlib, re, secrets, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 E_ = os.environ.get
 SITE, DONNEES = (pathlib.Path(E_(k, d)).resolve() for k, d in (("SITE", "/site"), ("DONNEES", "/donnees")))
@@ -9,6 +9,8 @@ BOITE, PREFIXE = pathlib.Path(E_("BOITE")).resolve() if E_("BOITE") else None, E
 ORIGINE = E_("ORIGINE", "")
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+# Chaque version du site a sa propre adresse (/v-xxxx/app.js) : ni Cloudflare ni un navigateur ne peut resservir d'anciens fichiers.
+VERSION = "v-" + hashlib.sha256(b"".join(f.relative_to(SITE).as_posix().encode() + hashlib.sha256(f.read_bytes()).digest() for f in sorted(SITE.rglob("*")) if f.is_file())).hexdigest()[:12]
 cache, verrou, recents = {}, threading.Lock(), collections.deque()
 
 class H(BaseHTTPRequestHandler):
@@ -27,22 +29,25 @@ class H(BaseHTTPRequestHandler):
             if u == PREFIXE: return self.rep(308, Location=PREFIXE + "/")
             if not u.startswith(PREFIXE + "/"): return self.rep(404)
             u = u[len(PREFIXE):]
-        if u == "/data.json":
+        fige = u.startswith(f"/{VERSION}/")
+        if fige: u = u[len(VERSION) + 1:]
+        if u == "/data.json" and not fige:
             f = DONNEES / "data.json"
             try: BOITE and (BOITE / "vu").touch()      # la collecte n'accélère que si le propriétaire regarde
             except OSError: pass
         else:
             f = (SITE / (u.lstrip("/") or "index.html"))
-            if ".." in u or "%" in u or "\\" in u or any(p.startswith(".") for p in u.split("/")) or SITE not in f.resolve().parents: return self.rep(404)
+            if ".." in u or "%" in u or "\\" in u or any(p.startswith(".") for p in u.split("/")) or SITE not in f.resolve().parents: return self.rep(404, Cache_Control="no-store")
         if f.suffix not in MIME: return self.rep(404)
-        try: s = f.stat(); tag = f'"{s.st_mtime_ns:x}-{s.st_size:x}"'
-        except OSError: return self.rep(404)
-        ent = {"ETag": tag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding", "Content-Type": MIME[f.suffix]}
+        try: s = f.stat(); tag = f'"{s.st_mtime_ns:x}-{s.st_size:x}-{VERSION[2:]}"'
+        except OSError: return self.rep(404, Cache_Control="no-store")
+        ent = {"ETag": tag, "Cache-Control": "public, max-age=31536000, immutable" if fige else "no-cache", "Vary": "Accept-Encoding", "Content-Type": MIME[f.suffix]}
         if self.headers.get("If-None-Match", "").removeprefix("W/") == tag: return self.rep(304, **ent)
         with verrou: c = cache.get(f)
         if not c or c[0] != tag:
             try: b = f.read_bytes()
             except OSError: return self.rep(404)
+            if f.name == "index.html": b = re.sub(rb'(href|src)="(?=(?:icone|style|app|vendor/)[^":]*")', rb'\1="' + VERSION.encode() + b"/", b)
             c = (tag, b, None if f.suffix == ".woff2" else gzip.compress(b, 6))
             with verrou: cache[f] = c
         if c[2] and "gzip" in self.headers.get("Accept-Encoding", ""): return self.rep(200, c[2], Content_Encoding="gzip", **ent)
