@@ -1,7 +1,7 @@
 """Le portier de /moi/ : oauth2-proxy demande une connexion Google et ne laisse passer qu'un seul compte.
 Mêmes réglages en ligne (deployer.py) et dans les tests (tests/test_portier.py)."""
 import json, pathlib, re
-IMAGE = "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6"
+IMAGE = "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
 RETOUR = "/moi/oauth2/callback"
 
 def arguments(hote, client, secrets="/secrets", amont="http://web/"):
