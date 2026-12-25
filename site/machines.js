@@ -14,7 +14,7 @@ export const M = {
     P('Ta demande', 'Une phrase suffit.', .36, [0, .5, 0], [f(box(1.9, 1.2, .16), 'w', [0, .66, 0], [-.18, 0, 0]), ...[.28, 0, -.26].map((y, i) => f(box(1.3 - i * .3, .06, .04), 'b', [-.1 - i * .12, .62 + y, .12 - y * .18], [-.18, 0, 0]))]),
     P('Le rabat', 'Rien n’est public.', .36, [0, 1.9, .4], [f(ext([[-.95, 0], [.95, 0], [0, -.75]], .06), 'b', [0, 1.26, .12], [-.18, 0, 0])]),
     P('L’alerte', 'Claude le reçoit aussitôt.', .36, [1.3, 1.6, 0], [f(sph(.2), 'r', [.95, 1.35, .1])], { vie: 'saute' })] },
-  issue: { nom: 'Issue GitHub', c: 'g', aide: 'Ouvre une issue sur un dépôt suivi : la boucle la prend seule, en 5 minutes environ.', pieces: [
+  issue: { nom: 'Issue GitHub', c: 'g', aide: 'Une issue ouverte par le propriétaire des dépôts : la boucle la prend seule, en 5 minutes environ.', pieces: [
     P('Le tableau', 'Une seule issue à la fois.', .36, [0, .3, 0], [f(box(1.8, 1.4, .12), 'w', [0, .95, 0]), f(box(.1, .5, .1), 'k', [-.6, .25, 0]), f(box(.1, .5, .1), 'k', [.6, .25, 0])]),
     P('Les lignes', 'Titre et description.', .36, [0, .5, 1.3], [.35, 0, -.35].map((y, i) => f(box(1.0 - i * .15, .09, .05), 'g', [.18 - i * .07, .95 + y, .09]))),
     P('L’état', 'Libre, en cours, bloquée ou finie.', .36, [-.2, 1.6, 1.0], [f(tore(.17, .05), 'g', [-.6, 1.3, .12]), f(sph(.07), 'g', [-.6, 1.3, .12])], { vie: 'saute' })] },

@@ -1,0 +1,10 @@
+// Vérifie la vitrine : aucun moyen de modifier, même avec un ancien brouillon. node outils/vitrine.mjs [dossier des données publiques]
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'), R = new URL('..', import.meta.url).pathname, PORT = 18400 + process.pid % 400;
+const s = spawn('python3', [R + 'serveur/serveur.py'], { env: { ...process.env, SITE: R + 'site', DONNEES: process.argv[2] || process.env.HOME + '/.local/state/pipeline-3d/vitrine', PORT }, stdio: 'inherit' }); await new Promise(r => setTimeout(r, 700));
+const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let ko = 0; const ok = (n, v) => { if (!v) ko++; console.log(v ? 'ok' : 'ÉCHEC', n); };
+try { for (const [w, h] of [[1280, 800], [390, 844]]) { const p = await b.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }); p.on('pageerror', e => { ko++; console.log('ERREUR', e.message); });
+  await p.addInitScript(() => { localStorage.setItem('pl-brouillons', '["p-x"]'); localStorage.setItem('pl-dernier', '"p-x"'); localStorage.setItem('pl-brouillon-p-x', JSON.stringify({ id: 'p-x', nom: 'Brouillon', blocs: [], liens: [] })); });
+  await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForFunction(() => document.querySelectorAll('.nom').length > 3); await p.waitForTimeout(1200); const t = await p.evaluate(() => document.body.innerText);
+  ok(w + ' aucun bouton de modification', !/Modifier|Nouveau|Proposer|À toi|Brouillon|\$/.test(t)); ok(w + ' accès propriétaire', await p.locator('#acces').isVisible()); ok(w + ' sans débordement', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.screenshot({ path: `${R}captures/vitrine-${w}.png` }); await p.close(); }
+} catch (e) { ko++; console.log(e.message); } finally { await b.close(); s.kill(); } process.exit(ko ? 1 : 0);

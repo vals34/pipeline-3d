@@ -104,6 +104,7 @@ def environnements():
     out = []
     for i in cmd(K, "get", "ingress", "-A", "-o", "json")["items"]:
         m = i["metadata"]; n = m["namespace"]
+        if i["spec"]["rules"][0]["http"]["paths"][0].get("path", "/") != "/": continue   # sous-chemin d'un site déjà compté
         out.append({"nom": n, "genre": "production" if n.startswith("prod-") else "essai" if n.startswith("dev-") else "service", "hote": i["spec"]["rules"][0]["host"],
                     "pret": pret.get(n, False), "code": "porte-code" in m.get("annotations", {}).get("traefik.ingress.kubernetes.io/router.middlewares", ""), "cree": m["creationTimestamp"]})
     return [e for e in out if e["genre"] != "service" or e["nom"] == "postiz"]
@@ -180,6 +181,23 @@ def depots():
     d = json.loads(C("depots", "").read_text()); vis = {r["nameWithOwner"]: r["visibility"] for r in cmd("gh", "repo", "list", COMPTE, "--limit", "200", "--json", "nameWithOwner,visibility")}
     return [{"nom": n, "public": vis[n] == "PUBLIC"} for n in (f"{d['owner']}/{r}" for r in d["repos"] if r not in d.get("exclude", [])) if n in vis]
 
+PHRASES = {t for _, t in GESTES} | set(OUTILS.values()) | {"travaille"}
+def publique(d):
+    """Ce que tout le monde peut voir. Liste blanche : ce qui n'est pas recopié ici n'est pas publié."""
+    pub = {x["nom"] for x in d["depots"] if x.get("public") is True}; gh = lambda u: u if str(u).startswith("https://github.com/") else ""
+    def dire(q):
+        if q in PHRASES: return q
+        return next((f"{v} un fichier" for v in ("lit", "écrit", "modifie") if q.startswith(v + " ")), "travaille")
+    p = next((p for p in d["pipelines"] if p["id"] == "principal"), None)
+    return {"public": True, "maj": d["maj"], "sources": [], "boucle_active": d["boucle_active"], "sujets": [], "journal": [], "depots": [], "propositions": [], "resultats": [], "crons_en_cours": [],
+            "evenements": [{**{k: e[k] for k in ("ts", "cle", "etape", "etat")}, "detail": "", "url": gh(e["url"])} for e in d["evenements"] if e["cle"].split("#")[0] in pub],
+            "agents": [{"id": str(n), "role": a["role"], "profil": "", "origine": "", "modele": "", "debut": a["debut"], "fin": a["fin"], "actif": a["actif"], "cout": 0, "gestes": [{"ts": g["ts"], "quoi": dire(g["quoi"])} for g in a["gestes"]]} for n, a in enumerate(d["agents"])],
+            "sessions": {k: d["sessions"].get(k, 0) for k in ("sessions", "sous_agents")},
+            "crons": [{k: c[k] for k in ("nom", "actif", "derniere", "prochaine", "etat")} for c in d["crons"] if c["nom"] in ("radar-issue-fix", "suivi-pr")],
+            "github": [{k: g[k] for k in ("genre", "depot", "numero", "titre", "url", "maj", "labels")} for g in d["github"] if f"{COMPTE}/{g['depot']}" in pub],
+            "environnements": [{k: e[k] for k in ("nom", "genre", "hote", "pret", "code", "cree")} for e in d["environnements"] if e["genre"] == "production" and not e["code"] and (e["hote"] == CONF.get("hote") or f"{COMPTE}/{e['nom'].removeprefix('prod-')}" in pub)],
+            "pipelines": [{"id": "principal", "nom": p["nom"], "depot": "", "objectif": "", "blocs": [{**{k: b[k] for k in ("id", "type", "nom", "x", "z")}, "note": ""} for b in p["blocs"]], "liens": p["liens"]}] if p else []}
+
 _at = None
 def atelier():
     global _at
@@ -196,10 +214,10 @@ def passe(vu=True):
         d[nom] = v; LENT[nom] = (time.time(), v)
     src("evenements", lambda: evenements(HER / "chef/evenements.jsonl"), []); src("sujets", sujets, []); src("agents", agents, [])
     src("sessions", bilan, {}, 60); src("crons", crons, [], 20); src("crons_en_cours", crons_en_cours, []); src("journal", journal, [], 20)
-    src("depots", depots, [], 3600); src("github", github, [], 120); src("environnements", environnements, [], 60)
+    src("depots", depots, [], 300); src("github", github, [], 120); src("environnements", environnements, [], 60)
     d["pipelines"] = [p for p in at.pipelines() if not p.get("supprime")]; d["resultats"] = at.resultats()[-20:]
     d["propositions"] = [{k: v for k, v in p.items() if k != "contenu"} for p in at.propositions()[-20:]]
-    s = ETAT / "public"; s.mkdir(exist_ok=True); ecrire(s / "data.json", propre(d), 0o644)
+    for nom, v in (("prive", d), ("vitrine", publique(d))): s = ETAT / nom; s.mkdir(exist_ok=True); ecrire(s / "data.json", propre(v), 0o644)
     return d
 
 def bilan():
@@ -215,7 +233,7 @@ def principal():
     while True:
         try:
             regarde = vu.exists() and time.time() - vu.stat().st_mtime < 25
-            if at.relever() or time.time() - der > (4 if regarde else 60): passe(regarde); der = time.time()
+            if at.relever() or time.time() - der > (4 if regarde else 30): passe(regarde); der = time.time()
         except Exception as e: print("passe ratée :", type(e).__name__, e, flush=True); time.sleep(5)
         time.sleep(1)
 

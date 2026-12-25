@@ -58,4 +58,19 @@ class Actions(unittest.TestCase):
     def test_ordre_avec_boucle(self):
         self.assertIn("1. **Issue**", corps(pipeline(pipe(liens=[{"de": "a", "vers": "b"}, {"de": "b", "vers": "a"}]))))
 
+class Publique(unittest.TestCase):
+    def test_rien_de_prive(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = pathlib.Path(t) / "c.json"; c.write_text(json.dumps({"compte": "moi", "hote": "page.test", "etat": t})); os.environ["PIPELINE_CONFIG"] = str(c); import collecte
+            X, e = "PRIVE", lambda d: {"ts": 1, "cle": f"moi/{d}#1", "etape": "code", "etat": "ok", "detail": X, "url": f"https://github.com/moi/{d}/issues/1"}
+            g = lambda d: {"genre": "pr", "depot": d, "numero": 1, "titre": d, "url": "", "maj": "", "labels": []}; site = lambda n, h, **k: {"nom": n, "genre": "production", "hote": h, "pret": True, "code": False, "cree": "", **k}
+            d = {"maj": 1, "sources": [X], "boucle_active": True, "evenements": [e("ouvert"), e("PRIVE")], "sujets": [X], "journal": [X], "resultats": [X], "propositions": [X], "crons_en_cours": [X], "sessions": {"sessions": 2, "sous_agents": 1, "cout": X, "tokens": X},
+                 "agents": [{"id": X, "role": "Claude", "profil": X, "origine": X, "modele": X, "debut": 1, "fin": None, "actif": True, "cout": X, "gestes": [{"ts": 1, "quoi": q} for q in ("lit PRIVE.md", "commande : PRIVE", "lance les tests", X)]}],
+                 "crons": [{"nom": n, "actif": True, "derniere": "", "prochaine": "", "etat": "ok"} for n in ("suivi-pr", X)], "github": [g("ouvert"), g(X)], "depots": [{"nom": "moi/ouvert", "public": True}, {"nom": "moi/PRIVE", "public": False}],
+                 "environnements": [site("prod-ouvert", "a.test"), site("prod-PRIVE", "PRIVE.test"), site("prod-ouvert", "PRIVE.test", code=True), site("prod-page", "page.test")],
+                 "pipelines": [pipe(id="principal", depot=X, objectif=X, blocs=[{**b, "note": X} for b in pipe()["blocs"]]), pipe(nom=X)]}
+            v = collecte.publique(d); self.assertNotIn(X, json.dumps(v)); self.assertEqual((len(v["evenements"]), len(v["github"]), len(v["environnements"]), len(v["pipelines"])), (1, 1, 2, 1))
+            self.assertEqual([g["quoi"] for g in v["agents"][0]["gestes"]], ["lit un fichier", "travaille", "lance les tests", "travaille"])
+            self.assertEqual(collecte.publique({**d, "depots": []})["github"], [])   # visibilité inconnue : rien ne sort
+
 if __name__ == "__main__": unittest.main()

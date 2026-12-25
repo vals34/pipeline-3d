@@ -28,11 +28,11 @@ async function lire() {
       if (r.status === 404 && !D || new URLSearchParams(location.search).has('demo')) { demo = await import('./demo.js'); return lire(); }
       if (!r.ok) throw 0; const t = await r.text(); if (t === brut) return perime(); const d = JSON.parse(t); brut = t; D = d;
     }
-    perime(); if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
+    perime(); $('acces').hidden = !D.public; if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
   } catch (e) { alerte('Données illisibles. Recharge la page : le code d’accès a peut-être expiré.'); if (e) console.error(e); }
 }
 const alerte = t => { if ($('alerte').textContent !== t) $('alerte').textContent = t; }, debut = Date.now();
-const perime = () => { const a = Date.now() / 1000 - D.maj; alerte(D.demo ? 'Démonstration : ces données sont inventées.' : a > 40 && Date.now() - debut > 15000 ? `Données arrêtées depuis ${duree(a)}.` : ''); };
+const perime = () => { const a = Date.now() / 1000 - D.maj; alerte(D.demo ? 'Démonstration : ces données sont inventées.' : a > (D.public ? 150 : 40) && Date.now() - debut > 15000 ? `Données arrêtées depuis ${duree(a)}.` : ''); };
 async function agir(a) {
   if (demo) { const r = await demo.agir(a); await lire(); return r; }
   const r = await fetch('api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pipeline': '1' }, body: JSON.stringify(a) }), j = await r.json().catch(() => ({}));
@@ -44,16 +44,16 @@ let occupe = false; const envoyer = async (a, apres) => { if (occupe) return; oc
 
 /* ---- Pipelines ---- */
 function ouvrir(i) {
-  const b = local.lire('brouillon-' + i), s = serveur(i); if (!b && !s) i = 'principal'; id = i; P = copie(b?.blocs ? b : nu(serveur(i))); local.ecrire('dernier', i); hist = []; refaire = []; choisi = null; reliant = null; voyage = false; S.charger(P); rendre();
+  const b = D.public ? null : local.lire('brouillon-' + i), s = serveur(i); if (!b && !s) i = 'principal'; id = i; P = copie(b?.blocs ? b : nu(serveur(i))); local.ecrire('dernier', i); hist = []; refaire = []; choisi = null; reliant = null; voyage = false; S.charger(P); rendre();
 }
 function nouveau() {
   const i = 'p-' + Date.now().toString(36), f = (t, n) => ({ id: t, type: t, nom: M[t].nom, note: '', x: -7.5 + n * 5, z: 0 });
   const p = { id: i, nom: 'Nouveau pipeline', depot: '', objectif: '', blocs: ['issue', 'hermes', 'tests', 'enligne'].map(f), liens: [['issue', 'hermes'], ['hermes', 'tests'], ['tests', 'enligne']].map(([de, vers]) => ({ de, vers, retour: false })) };
   local.ecrire('brouillon-' + i, p); local.ecrire('brouillons', [...(local.lire('brouillons') || []), i]); ouvrir(i); modifier(true);
 }
-const brouillons = () => (local.lire('brouillons') || []).filter(i => !serveur(i) && local.lire('brouillon-' + i)?.blocs).map(i => local.lire('brouillon-' + i));
+const brouillons = () => D.public ? [] : (local.lire('brouillons') || []).filter(i => !serveur(i) && local.lire('brouillon-' + i)?.blocs).map(i => local.lire('brouillon-' + i));
 const oublier = i => { local.ecrire('brouillon-' + i); local.ecrire('brouillons', (local.lire('brouillons') || []).filter(x => x !== i)); };
-function modifier(v) { edition = v; if (v) palette(); S.edition(v); reliant = null; S.stop(); voyage = false; onglet = v ? 'reglages' : 'direct'; if (choisi) { const c = choisi; choisi = null; S.choisir(null); if (v) choix(c); } rendre(); if (v) S.cadrer(); }
+function modifier(v) { if (D.public) return; edition = v; if (v) palette(); S.edition(v); reliant = null; S.stop(); voyage = false; onglet = v ? 'reglages' : 'direct'; if (choisi) { const c = choisi; choisi = null; S.choisir(null); if (v) choix(c); } rendre(); if (v) S.cadrer(); }
 function changer(f) { hist.push(JSON.stringify(P)); if (hist.length > 60) hist.shift(); refaire = []; f(); sauver(); }
 const sauver = () => { local.ecrire('brouillon-' + id, change() ? P : null); outils(); };
 function remonter(a, b) { if (!a.length) return; b.push(JSON.stringify(P)); P = JSON.parse(a.pop()); choisi = null; S.charger(P); sauver(); rendre(); }
@@ -95,11 +95,11 @@ function phrase(vif) {
 
 /* ---- Affichage ---- */
 function rendre() { if (!D || !P) return; const v = etats(); phrase(v); pipes(); outils(); if (!$('panneau').contains(document.activeElement) || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) panneau(); }
-let sPipes = ''; function pipes() { const l = [...D.pipelines, ...brouillons()], s = JSON.stringify([l.map(p => [p.id, p.id === id ? P.nom : p.nom]), id]); if (s === sPipes) return; sPipes = s; $('pipes').replaceChildren(...l.map(p => { const b = bouton(p.id === id ? P.nom : p.nom, () => { if (edition) modifier(false); ouvrir(p.id); }); b.setAttribute('aria-pressed', p.id === id); return b; }), bouton('+ Nouveau', nouveau, 'plus')); }
+let sPipes = ''; function pipes() { const l = [...D.pipelines, ...brouillons()], s = JSON.stringify([l.map(p => [p.id, p.id === id ? P.nom : p.nom]), id]); if (s === sPipes) return; sPipes = s; $('pipes').replaceChildren(...l.map(p => { const b = bouton(p.id === id ? P.nom : p.nom, () => { if (edition) modifier(false); ouvrir(p.id); }); b.setAttribute('aria-pressed', p.id === id); return b; }), D.public ? '' : bouton('+ Nouveau', nouveau, 'plus')); }
 let eclate = false; function outils() {
   const b = (t, f, o = {}) => { const x = bouton(t, f); if ('on' in o) x.setAttribute('aria-pressed', o.on); x.disabled = !!o.non; return x; }, O = $('outils'), x = O.scrollLeft, cle = [edition, hist.length > 0, refaire.length > 0, !!reliant, !!choisi, eclate, !!voyage, innerWidth < 480].join(); if (cle === O.dataset.cle) return; O.dataset.cle = cle;   // ne pas remplacer un bouton pendant qu'on appuie dessus
   O.replaceChildren(...(edition ? [b('Terminer', () => modifier(false), { on: true }), b('Annuler', () => remonter(hist, refaire), { non: !hist.length }), b('Rétablir', () => remonter(refaire, hist), { non: !refaire.length }), b('Relier', () => { reliant = reliant ? null : choisi; outils(); phrase(); }, { on: !!reliant, non: !choisi }), b('Recentrer', () => S.cadrer())]
-    : [b('Modifier', () => modifier(true)), b('Éclater', () => { eclate = !eclate; S.eclater(eclate ? 1 : 0); outils(); }, { on: eclate }), b(voyage ? 'Arrêter' : innerWidth < 480 ? 'Trajet' : 'Voir un trajet', parcourir), b('Recentrer', () => { choisi = null; S.choisir(null); S.cadrer(); panneau(); }), b('Image', async () => { const f = await S.image(P.nom); if (!f) return; const a = el('a'); a.href = URL.createObjectURL(f); a.download = 'pipeline.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); })])); O.scrollLeft = x; $('palette').hidden = !edition;
+    : [D.public ? '' : b('Modifier', () => modifier(true)), b('Éclater', () => { eclate = !eclate; S.eclater(eclate ? 1 : 0); outils(); }, { on: eclate }), b(voyage ? 'Arrêter' : innerWidth < 480 ? 'Trajet' : 'Voir un trajet', parcourir), b('Recentrer', () => { choisi = null; S.choisir(null); S.cadrer(); panneau(); }), b('Image', async () => { const f = await S.image(P.nom); if (!f) return; const a = el('a'); a.href = URL.createObjectURL(f); a.download = 'pipeline.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); })])); O.scrollLeft = x; $('palette').hidden = !edition;
 }
 async function parcourir() {
   if (voyage) { voyage = false; S.stop(); S.cadrer(); return rendre(); } const vus = new Set(), ch = []; const ent = i => P.liens.some(l => l.vers === i && !l.retour);
@@ -115,8 +115,8 @@ const etat = (c, t) => el('span', 'etat ' + c, t), vide = t => el('p', 'petit', 
 const carteAgent = a => el('li', '', el('div', 'rang', el('span', '', a.role[0].toUpperCase() + a.role.slice(1) + (a.profil && a.role === 'Hermes' ? ` (${a.profil})` : '')), etat(a.actif ? 'actif' : '', a.actif ? 'au travail' : 'fini à ' + heure((a.fin || a.debut) * 1000))), el('div', 'petit', [a.origine, a.modele, a.cout ? a.cout.toLocaleString('fr-FR', { maximumFractionDigits: 3 }) + ' $' : ''].filter(Boolean).join(' · ')), el('ul', 'gestes', a.gestes.slice(0, a.actif ? 5 : 2).map(g => el('li', '', el('time', '', heure(g.ts * 1000)), el('span', '', g.quoi)))));
 const carteDemande = x => { const n = ETAPES.indexOf(x.f.etape), p = el('div', 'pas', ETAPES.map((_, i) => el('i', x.fini || i < n ? 'f' : i === n ? 'c' : ''))), g = D.github.find(g => court(x.cle) === `${g.depot} n° ${g.numero}`); p.setAttribute('aria-hidden', 'true'); const k = { debut: 'actif', attente: 'attente', echec: 'echec', ok: 'fait' }[x.f.etat]; return el('li', '', el('div', 'rang', lien(x.ev.find(e => e.url)?.url || x.f.url, court(x.cle)), el('span', 'petit', quand(x.f.ts * 1000))), g && el('div', '', g.titre), p, etat(k, FAIRE[x.f.etape]), x.f.detail && !x.fini && el('span', 'petit', '  ' + x.f.detail)); };
 const VUES = {
-  direct: ['En direct', () => [liste(D.agents.map(carteAgent), 'Personne ne travaille en ce moment.'), el('p', 'petit', `Sur 7 jours : ${D.sessions.sessions || 0} sessions d’Hermes, ${D.sessions.sous_agents || 0} sous-agents, environ ${(D.sessions.cout || 0).toLocaleString('fr-FR')} $ (hors Claude).`), el('h3', 'titre', 'Rendez-vous automatiques'), liste(D.crons.map(c => el('li', '', el('div', 'rang', el('span', '', CRON[c.nom] || c.nom), el('span', 'petit', !c.actif ? 'arrêté' : c.prochaine ? quand(c.prochaine) : 'toutes les 10 min')))), 'Aucun.')]],
-  demandes: ['Demandes', () => [liste(demandes().slice(0, 25).map(carteDemande), id === 'principal' ? 'Aucune demande. Ouvre une issue sur un dépôt suivi.' : 'Ce pipeline n’a pas encore été lancé.')]],
+  direct: ['En direct', () => [liste(D.agents.map(carteAgent), 'Personne ne travaille en ce moment.'), el('p', 'petit', `Sur 7 jours : ${D.sessions.sessions || 0} sessions d’Hermes, ${D.sessions.sous_agents || 0} sous-agents${D.public ? '' : `, environ ${(D.sessions.cout || 0).toLocaleString('fr-FR')} $ (hors Claude)`}.`), el('h3', 'titre', 'Rendez-vous automatiques'), liste(D.crons.map(c => el('li', '', el('div', 'rang', el('span', '', CRON[c.nom] || c.nom), el('span', 'petit', !c.actif ? 'arrêté' : c.prochaine ? quand(c.prochaine) : 'toutes les 10 min')))), 'Aucun.')]],
+  demandes: ['Demandes', () => [liste(demandes().slice(0, 25).map(carteDemande), id === 'principal' ? D.public ? 'Aucune demande publique pour le moment.' : 'Aucune demande. Ouvre une issue sur un dépôt suivi.' : 'Ce pipeline n’a pas encore été lancé.')]],
   toi: ['À toi', () => [liste(attentes().map(g => el('li', '', lien(g.url, g.titre), el('div', 'petit', `${g.depot} n° ${g.numero}. ${g.r}`))), 'Rien ne t’attend.'), D.propositions.length ? el('h3', 'titre', 'Tes propositions') : null, ...D.propositions.slice().reverse().map(carteProp)]],
   sites: ['Sites', () => [liste(D.environnements.slice().sort((a, b) => (b.genre === 'production') - (a.genre === 'production')).map(e => el('li', '', el('div', 'rang', lien('https://' + e.hote, e.hote), etat(e.pret ? 'fait' : 'echec', e.pret ? 'fonctionne' : 'arrêté')), el('div', 'petit', { production: 'En production', essai: 'Essai', service: 'Outil' }[e.genre]))), 'Aucun site.')]],
   reglages: ['Réglages', reglages],
@@ -138,12 +138,12 @@ function panneau() {
   if (!D) return; const y = $('panneau').scrollTop, F = $('fiche'), b = choisi && bloc(choisi); F.hidden = !b;
   if (b) { const m = M[b.type], f = bouton('×', () => choix(null), 'fermer'); f.setAttribute('aria-label', 'Fermer');
     if (edition) F.replaceChildren(el('h2', '', m.nom), f, el('p', 'petit', m.aide), ...champ('Nom du bloc', 'input', b.nom, v => { b.nom = v; S.renommer(b.id, v); }, { maxLength: 40 }), ...champ('Consigne', 'textarea', b.note, v => { b.note = v; }, { maxLength: 600, placeholder: 'Ce que ce bloc doit faire' }), liste(P.liens.filter(l => l.de === b.id || l.vers === b.id).map(l => el('li', 'rang', el('span', '', l.de === b.id ? 'vers ' + bloc(l.vers).nom : 'depuis ' + bloc(l.de).nom), bouton('Couper', () => delier(l)))), 'Aucun lien.'), el('div', 'boutons', bouton('Relier', () => { reliant = b.id; outils(); phrase(); }), bouton('Dupliquer', () => ajouter(b.type, { x: b.x + 3.5, z: b.z }, b)), bouton('Retirer', () => retirer(b.id), 'danger')));
-    else { const r = { claude: 'Claude', hermes: 'Hermes', agents: 'sous-agent' }[b.type], d = demandes().filter(x => !x.fini && BLOC[x.f.etape] === b.type); F.replaceChildren(el('h2', '', b.nom), f, el('p', '', m.aide), b.note && el('p', 'petit', b.note), r && id === 'principal' && liste(D.agents.filter(a => a.role === r).map(carteAgent), 'Au repos.'), d.length ? el('ul', '', d.map(carteDemande)) : '', b.type === 'accord' ? VUES.toi[1]()[0] : '', b.type === 'enligne' ? VUES.sites[1]()[0] : ''); } }
-  const on = edition ? ['reglages', 'toi'] : ['direct', 'demandes', 'toi', 'sites']; if (!on.includes(onglet)) onglet = on[0]; const n = attentes().length;
+    else { const r = { claude: 'Claude', hermes: 'Hermes', agents: 'sous-agent' }[b.type], d = demandes().filter(x => !x.fini && BLOC[x.f.etape] === b.type); F.replaceChildren(el('h2', '', b.nom), f, el('p', '', m.aide), b.note && el('p', 'petit', b.note), r && id === 'principal' && liste(D.agents.filter(a => a.role === r).map(carteAgent), 'Au repos.'), d.length ? el('ul', '', d.map(carteDemande)) : '', b.type === 'accord' && !D.public ? VUES.toi[1]()[0] : '', b.type === 'enligne' ? VUES.sites[1]()[0] : ''); } }
+  const on = edition ? ['reglages', 'toi'] : D.public ? ['direct', 'demandes', 'sites'] : ['direct', 'demandes', 'toi', 'sites']; if (!on.includes(onglet)) onglet = on[0]; const n = attentes().length;
   $('onglets').replaceChildren(...on.map(k => { const x = bouton(VUES[k][0], () => { onglet = k; panneau(); }); if (k === 'toi' && n) x.append(el('span', 'compte', n)); x.role = 'tab'; x.setAttribute('aria-selected', k === onglet); return x; }));
   $('vue').replaceChildren(...VUES[onglet][1]().flat().filter(Boolean)); $('panneau').scrollTop = y;
 }
 $('tirette').onclick = () => { const g = $('panneau').classList.toggle('grand'); $('tirette').textContent = g ? 'Réduire' : 'Agrandir'; $('tirette').setAttribute('aria-expanded', g); };
 addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dialogue').open) return; if (e.key === 'Escape') { reliant = null; choix(null); phrase(); } if (!edition) return; if (choisi && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); retirer(choisi); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? remonter(refaire, hist) : remonter(hist, refaire); } });
-let tour; const boucle = async () => { clearTimeout(tour); if (document.hidden) return; await lire(); tour = setTimeout(boucle, 4000); };
+let tour; const boucle = async () => { clearTimeout(tour); if (document.hidden) return; await lire(); tour = setTimeout(boucle, D?.public ? 15000 : 4000); };
 document.addEventListener('visibilitychange', boucle); boucle();

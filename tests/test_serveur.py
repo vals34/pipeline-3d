@@ -2,10 +2,11 @@ import gzip, http.client, json, os, pathlib, socket, subprocess, sys, tempfile, 
 R = pathlib.Path(__file__).resolve().parent.parent; O = "https://exemple.test"
 
 class Serveur(unittest.TestCase):
+    def env(self): return {"BOITE": str(self.b)}
     def setUp(self):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); d = pathlib.Path(t.name); self.b = d / "boite"; self.b.mkdir(); (d / "donnees").mkdir(); (d / "donnees/data.json").write_text('{"a":1}'); (d / "secret.json").write_text("{}")
         with socket.socket() as s: s.bind(("127.0.0.1", 0)); self.port = s.getsockname()[1]
-        p = subprocess.Popen([sys.executable, str(R / "serveur/serveur.py")], env={**os.environ, "SITE": str(R / "site"), "DONNEES": str(d / "donnees"), "BOITE": str(self.b), "ORIGINE": O, "PORT": str(self.port)})
+        p = subprocess.Popen([sys.executable, str(R / "serveur/serveur.py")], env={**os.environ, "SITE": str(R / "site"), "DONNEES": str(d / "donnees"), "ORIGINE": O, "PORT": str(self.port), **self.env()})
         self.addCleanup(p.wait); self.addCleanup(p.kill)
         for _ in range(100):
             try: self.req("GET", "/sante"); break
@@ -28,5 +29,21 @@ class Serveur(unittest.TestCase):
         self.assertEqual([self.agir(Origin="https://autre.test"), self.agir(X_Pipeline="0"), self.agir(Content_Type="text/plain"), self.agir("pas du json"), self.agir("[]"), self.agir(Content_Length="70000")], [403, 403, 403, 400, 400, 400])
         self.assertEqual(self.depots(), [])
     def test_trop(self): self.assertEqual([self.agir() for _ in range(31)][-2:], [202, 429])
+
+class Vitrine(Serveur):
+    """Sans boîte : on lit, on ne demande rien."""
+    def env(self): return {}
+    def test_page(self): self.assertEqual(self.req("GET", "/data.json")[0].status, 200); self.assertFalse((self.b / "vu").exists())
+    def test_action(self): self.assertEqual([self.agir(), self.req("POST", "/moi/api/action", "{}")[0].status], [405, 405]); self.assertEqual(self.depots(), [])
+    test_refus = test_trop = test_action
+
+class Espace(Serveur):
+    """Sous /moi : rien ne répond en dehors du chemin protégé."""
+    def env(self): return {"BOITE": str(self.b), "PREFIXE": "/moi"}
+    def test_page(self):
+        r = self.req("GET", "/moi")[0]; self.assertEqual((r.status, r.getheader("Location")), (308, "/moi/")); self.assertEqual([self.req("GET", u)[0].status for u in ("/moi/", "/moi/app.js", "/moi/data.json")], [200] * 3)
+        self.assertEqual([self.req("GET", u)[0].status for u in ("/", "/data.json", "/moix/data.json", "/moi/../data.json")], [404] * 4)
+    def test_action(self): self.assertEqual(self.agir(), 400); self.assertEqual(self.req("POST", "/moi/api/action", '{"type":"proposer"}', Origin=O, X_Pipeline="1", Content_Type="application/json")[0].status, 202)
+    test_refus = test_trop = test_action
 
 if __name__ == "__main__": unittest.main()

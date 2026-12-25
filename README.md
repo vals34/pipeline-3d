@@ -14,6 +14,7 @@ Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration
 
 ## Ce qu'on peut faire
 
+- **Deux vues** : une vitrine publique en lecture seule, et `/moi/` pour le propriétaire, derrière son authentification.
 - **Suivre** chaque agent en direct : ce qu'il fait, pour quelle demande, à quelle étape.
 - **Éclater** une machine : touche un bloc.
 - **Créer un pipeline** : glisse des blocs, tire la boule violette pour relier. Annuler et rétablir compris.
@@ -29,12 +30,12 @@ Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration
 | `hote/` | rassemble les données, vérifie chaque action, puis agit |
 | `deploiement/` | mise en ligne sur K3s et service systemd |
 
-La collecte passe toutes les 60 secondes, ou 4 secondes quand quelqu'un regarde. L'image n'est redessinée que si quelque chose bouge.
+La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire regarde. L'image n'est redessinée que si quelque chose bouge.
 
 ## Installer chez toi
 
 1. Copie `config.exemple.json` en `config.json` et adapte-le.
-2. Ajoute `middleware` : l'authentification Traefik devant la page. **Elle est obligatoire** : la page montre des dépôts privés et accepte des actions.
+2. Ajoute `middleware` : l'authentification Traefik devant `/moi/`. **Elle est obligatoire** : cet espace montre des dépôts privés et accepte des actions. La vitrine ne reçoit que les données des dépôts publics.
 3. Lance `python3 deploiement/deployer.py`, puis installe `deploiement/pipeline-collecte.service`.
 
 `hote/collecte.py` lit les fichiers de [Hermes](https://github.com/NousResearch/hermes-agent) et de Claude Code ; pour d'autres agents, c'est le fichier à adapter.
@@ -43,6 +44,7 @@ La collecte passe toutes les 60 secondes, ou 4 secondes quand quelqu'un regarde.
 
 ```sh
 npm test                                  # règles, actions, serveur
+node outils/vitrine.mjs                   # la vitrine ne permet aucune modification
 node outils/capture.mjs demo              # parcours complet dans un navigateur (Playwright)
 ```
 

@@ -1,9 +1,11 @@
 """Sert la page et reçoit ses actions. Ne connaît aucun jeton : une action est un fichier déposé dans /boite.
-À placer derrière une authentification (ici, le code d'accès de Traefik)."""
+Deux usages : la vitrine (sans BOITE : lecture seule, données publiques) et l'espace du propriétaire (BOITE + PREFIXE),
+à placer derrière une authentification (ici, le code d'accès de Traefik)."""
 import collections, gzip, json, os, pathlib, secrets, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 E_ = os.environ.get
-SITE, DONNEES, BOITE = (pathlib.Path(E_(k, d)).resolve() for k, d in (("SITE", "/site"), ("DONNEES", "/donnees"), ("BOITE", "/boite")))
+SITE, DONNEES = (pathlib.Path(E_(k, d)).resolve() for k, d in (("SITE", "/site"), ("DONNEES", "/donnees")))
+BOITE, PREFIXE = pathlib.Path(E_("BOITE")).resolve() if E_("BOITE") else None, E_("PREFIXE", "")   # PREFIXE : « /moi », sans barre finale
 ORIGINE = E_("ORIGINE", "")
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8"}
 CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -21,9 +23,13 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = self.path.split("?")[0]
         if u == "/sante": return self.rep(200, b"ok")
+        if PREFIXE:
+            if u == PREFIXE: return self.rep(308, Location=PREFIXE + "/")
+            if not u.startswith(PREFIXE + "/"): return self.rep(404)
+            u = u[len(PREFIXE):]
         if u == "/data.json":
             f = DONNEES / "data.json"
-            try: (BOITE / "vu").touch()      # la collecte n'accélère que si quelqu'un regarde
+            try: BOITE and (BOITE / "vu").touch()      # la collecte n'accélère que si le propriétaire regarde
             except OSError: pass
         else:
             f = (SITE / (u.lstrip("/") or "index.html"))
@@ -46,7 +52,8 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         try: n = int(self.headers.get("Content-Length", ""))
         except ValueError: n = -1
-        if self.path != "/api/action" or not 0 < n <= 65536: self.close_connection = True; return self.js(400, {"erreur": "demande invalide"})
+        if not BOITE: self.close_connection = True; return self.js(405, {"erreur": "lecture seule"})
+        if self.path != PREFIXE + "/api/action" or not 0 < n <= 65536: self.close_connection = True; return self.js(400, {"erreur": "demande invalide"})
         corps = self.rfile.read(n)
         # seule la page elle-même peut envoyer : un autre site ne peut poser ni cette origine ni cet en-tête
         if self.headers.get("X-Pipeline") != "1" or not ORIGINE or self.headers.get("Origin") != ORIGINE or self.headers.get("Content-Type") != "application/json": return self.js(403, {"erreur": "origine refusée"})
