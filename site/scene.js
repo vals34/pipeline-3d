@@ -2,12 +2,14 @@
 import * as T from './vendor/three.js';
 import { animate, createSpring, stagger } from './vendor/anime.js';
 import { M, SOCLE } from './machines.js';
+import { E, SOCLE as SOCLE_E } from './erekir.js';
+import { creerMonde } from './monde.js';
 
 T.ColorManagement.enabled = false;   // couleurs posées telles quelles
 const TEINTES = { b: ['#a5d8ff', '#1971c2'], g: ['#b2f2bb', '#2f9e44'], y: ['#ffec99', '#f08c00'], r: ['#ffc9c9', '#e03131'], v: ['#d0bfff', '#6741d9'], o: ['#ffd8a8', '#e8590c'], t: ['#96f2d7', '#099268'], w: ['#ffffff', '#ced4da'], k: ['#868e96', '#343a40'], verre: ['#e7f5ff', '#74c0fc'] };
 const ETAT = { actif: '#f76707', fait: '#2f9e44', attente: '#f59f00', echec: '#e03131', choisi: '#6965db' };
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
-const U = { uDpr: { value: 1 }, uRes: { value: new T.Vector2(1, 1) }, uEncre: { value: new T.Color() }, uFond: { value: new T.Color() }, uSombre: { value: 0 } };
+const U = { uDpr: { value: 1 }, uRes: { value: new T.Vector2(1, 1) }, uEncre: { value: new T.Color() }, uFond: { value: new T.Color() }, uSombre: { value: 0 }, uT: { value: 0 }, uEp: { value: 3.6 } };
 const V3 = (x, y, z) => new T.Vector3(x, y, z);
 
 const remplissage = (k, opaque = 1) => new T.ShaderMaterial({ transparent: opaque < 1, depthWrite: opaque === 1, side: opaque < 1 ? T.DoubleSide : 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
@@ -17,11 +19,21 @@ const remplissage = (k, opaque = 1) => new T.ShaderMaterial({ transparent: opaqu
   void main(){float l=dot(normalize(vN),normalize(vec3(.35,.8,.5)))*.5+.5;vec2 p=gl_FragCoord.xy/uDpr;p.x+=sin(p.y*.05)*1.5;
   float d=abs(fract((p.x+p.y)/7.)-.5)*2.;float h=smoothstep(.62,.3,l)*.55+.12;float m=1.-smoothstep(h-.12,h+.12,d);
   vec3 c=mix(uC,mix(uH*.62,uFond,.12),uSombre);vec3 t=mix(uH,uC,uSombre);c=mix(c,t,m*(l<.8?.75:.22));gl_FragColor=vec4(c,uO);}` });
-const contour = new T.ShaderMaterial({ side: T.BackSide, uniforms: U, vertexShader: 'uniform vec2 uRes;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec2 n=(projectionMatrix*vec4(normalMatrix*normal,0.)).xy;p.xy+=normalize(n+1e-5)*3.6/uRes*p.w;gl_Position=p;}', fragmentShader: 'uniform vec3 uEncre;void main(){gl_FragColor=vec4(uEncre,1.);}' });
+const contour = new T.ShaderMaterial({ side: T.BackSide, uniforms: U, vertexShader: 'uniform vec2 uRes;uniform float uEp;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec2 n=(projectionMatrix*vec4(normalMatrix*normal,0.)).xy;p.xy+=normalize(n+1e-5)*uEp/uRes*p.w;gl_Position=p;}', fragmentShader: 'uniform vec3 uEncre;void main(){gl_FragColor=vec4(uEncre,1.);}' });
 const sol = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: 'uniform vec3 uEncre;varying vec3 w;void main(){vec2 g=abs(fract(w.xz+.5)-.5);float d=length(g);float a=fwidth(w.x)+fwidth(w.z);float m=1.-smoothstep(.03,.03+a,d);float r=1.-smoothstep(14.,30.,length(w.xz));gl_FragColor=vec4(uEncre,m*.32*r);}' });
 const mats = Object.fromEntries(Object.entries(TEINTES).map(([k, v]) => [k, remplissage(v, k === 'verre' ? .45 : 1)]));
 const trait = new T.LineMaterial({ linewidth: 1.7 });
+// Style Erekir : trois tons francs par métal ; une étoile (« o* ») marque ce qui brille.
+const METAUX = { k: '#45434f', s: '#6f6d7c', l: '#a9a8b6', w: '#a9a8b6', roche: '#5b3f3d', b: '#5a86b0', g: '#3f9468', y: '#c79a4a', r: '#b0504a', v: '#84699f', o: '#c4683c', t: '#3f8f92' };
+const LUEURS = { b: '#8fd0ff', g: '#8cf0b0', y: '#ffd37f', r: '#ff6a55', v: '#d3a4ff', o: '#ff8a47', t: '#7df0e0' };
+const VS = 'varying vec3 vN,vP;void main(){vN=mat3(modelMatrix)*normal;vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\nvP=(modelMatrix*p).xyz;gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}';
+const metal = c => new T.ShaderMaterial({ uniforms: { ...U, uC: { value: new T.Color(c) } }, vertexShader: VS, fragmentShader: 'uniform vec3 uC;varying vec3 vN,vP;void main(){float l=dot(normalize(vN),normalize(vec3(-.35,.85,.45)));vec3 c=uC*(l>.72?1.12:l>.2?.8:.52);c=mix(c,c*vec3(1.12,.94,.88),step(vP.y,.5));gl_FragColor=vec4(c,1.);}' });
+const lueur = c => new T.ShaderMaterial({ uniforms: { ...U, uC: { value: new T.Color(c) } }, vertexShader: VS, fragmentShader: 'uniform vec3 uC;uniform float uT;varying vec3 vN,vP;void main(){float l=dot(normalize(vN),normalize(vec3(-.35,.85,.45)));float p=.9+.1*sin(uT*2.6+vP.x*.7+vP.z*.5);gl_FragColor=vec4(mix(uC,vec3(1.),l>.55?.4:0.)*p*(l<0.?.82:1.),1.);}' });
+const holo = (c, o) => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { ...U, uC: { value: new T.Color(c) } }, vertexShader: VS, fragmentShader: `uniform vec3 uC;uniform float uT;varying vec3 vN,vP;void main(){float b=step(.5,fract(vP.y*5.-uT*.6));gl_FragColor=vec4(uC,${o}+b*.12);}` });
+const MATS_E = { ...Object.fromEntries(Object.entries(METAUX).map(([k, c]) => [k, metal(c)])), ...Object.fromEntries(Object.entries(LUEURS).map(([k, c]) => [k + '*', lueur(c)])), verre: holo('#bfe9d6', '.16'), holo: holo('#7cc4ff', '.24') };
+const STYLES = { croquis: { mats, socle: SOCLE, pieces: t => M[t].pieces, cle: '' }, erekir: { mats: MATS_E, socle: SOCLE_E, pieces: t => E[t], cle: 'e:', pix: true } };
+let style = STYLES.croquis;
 
 // Trait à la main : chaque arête est repassée deux fois, avec un léger tremblement.
 const alea = s => () => (s = (s * 16807) % 2147483647) / 2147483647 - .5;
@@ -45,15 +57,15 @@ function prepare(forme, cle) {
 }
 function machine(type) {
   const m = M[type], g = new T.Group(); g.userData.pieces = [];
-  [SOCLE(m.c), ...m.pieces].forEach((d, i) => {
+  [style.socle(m.c), ...style.pieces(type)].forEach((d, i) => {
     const p = new T.Group(); p.position.set(...d.p); p.userData = { d, base: V3(...d.p), e: V3(...d.e), k: 0, lignes: [] };
     // la pièce tourne autour de son propre centre
     const c = new T.Box3(); d.formes.forEach(o => { o.g.computeBoundingBox(); const b = o.g.boundingBox.clone(); b.translate(V3(...o.p)); c.union(b); });
     const centre = c.getCenter(V3()), pivot = new T.Group(); pivot.position.copy(centre); p.add(pivot); p.userData.pivot = pivot; p.userData.centre = centre;
     d.formes.forEach((o, j) => {
-      const s = new T.Group(); s.position.set(...o.p).sub(centre); s.rotation.set(...o.r); const q = prepare(o, (i ? type : 'socle') + i + '-' + j);
-      s.add(new T.Mesh(o.g, mats[o.c])); if (o.c !== 'verre') s.add(new T.Mesh(q.h, contour));
-      if (q.l) { const l = new T.LineSegments2(q.l[0], trait); p.userData.lignes.push([l, q.l]); s.add(l); }
+      const s = new T.Group(); s.position.set(...o.p).sub(centre); s.rotation.set(...o.r); const q = prepare(o, style.cle + (i ? type : 'socle') + i + '-' + j);
+      s.add(new T.Mesh(o.g, style.mats[o.c])); if (o.c !== 'verre' && o.c !== 'holo') s.add(new T.Mesh(q.h, contour));
+      if (q.l && !style.pix) { const l = new T.LineSegments2(q.l[0], trait); p.userData.lignes.push([l, q.l]); s.add(l); }
       pivot.add(s);
     });
     g.add(p); g.userData.pieces.push(p);
@@ -66,15 +78,18 @@ export function creerScene(el, cb) {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, 1, 400), ctl = new T.OrbitControls(cam, R.domElement), blocs = new Map(), liens = [];
   const couche = document.createElement('div'); couche.className = 'etiquettes'; R.domElement.setAttribute('aria-hidden', 'true'); el.append(R.domElement, couche);
   const plan = new T.Mesh(new T.PlaneGeometry(240, 240), sol); plan.rotation.x = -Math.PI / 2; plan.position.y = -.02; scene.add(plan);
+  let monde = null, vuA = performance.now();   // le décor d'Erekir n'est créé que si on le demande
   Object.assign(ctl, { enableDamping: !calme.matches, dampingFactor: .12, minPolarAngle: .35, maxPolarAngle: 1.35, minDistance: 9, maxDistance: 120, screenSpacePanning: false, mouseButtons: { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE }, touches: { ONE: T.TOUCH.PAN, TWO: T.TOUCH.DOLLY_ROTATE } });
   let lent = 0, finesse = 2, pause = 40, W = 1, H = 1, sale = true, raf = 0, dern = 0, choisi = null, edition = false, trajetNo = 0, colis = null, tmpLien = null;
   const glob = { v: 0 }, DUR = d => calme.matches ? 1 : d;
   const demande = () => { sale = true; if (!raf && !document.hidden) raf = requestAnimationFrame(tic); };
-  const vivant = () => !calme.matches && [...blocs.values()].some(b => b.etat === 'actif');
+  const auTravail = () => [...blocs.values()].some(b => b.etat === 'actif');
+  // Erekir bouge en permanence, mais s'arrête deux minutes après le dernier geste si personne ne travaille
+  const vivant = () => !calme.matches && (auTravail() || (style.pix && performance.now() - vuA < 120000));
 
   function tic(t) {
     raf = 0; const v = vivant();
-    if (!sale && v && t - dern < pause) { raf = requestAnimationFrame(tic); return; }   // 25 images/s au plus quand seul un bloc travaille
+    if (!sale && v && t - dern < (style.pix ? Math.max(50, pause) : pause)) { raf = requestAnimationFrame(tic); return; }   // 25 images/s au plus quand seul un bloc travaille
     // appareil lent : on baisse la finesse, puis la cadence
     if (v && dern && t - dern < 3000) { lent = t - dern > 95 ? lent + 1 : Math.max(0, lent - 1); if (lent > 8 && finesse > .75) { finesse = finesse > 1 ? 1 : .75; pause = finesse < 1 ? 160 : 60; lent = 0; taille(W, H); } }
     sale = false; dern = t; if (v) vie(t / 1000);
@@ -83,11 +98,12 @@ export function creerScene(el, cb) {
   }
   document.addEventListener('visibilitychange', () => document.hidden ? (cancelAnimationFrame(raf), raf = 0) : demande());
   function vie(t) {
-    const tr = Math.floor(t * 5) % 2;
-    for (const b of blocs.values()) { if (b.etat !== 'actif') continue;
+    const tr = Math.floor(t * 5) % 2, tt = t; if (style.pix) { U.uT.value = t % 1000; monde.maj(t % 1000, liens); }
+    for (const b of blocs.values()) { const actif = b.etat === 'actif'; if (!actif && !style.pix) continue; const t = actif ? tt : tt * .35;
       b.g.userData.pieces.forEach((p, i) => { const { pivot, centre, d, lignes } = p.userData, w = t * 3 + i * 2.1;
         for (const [l, v] of lignes) l.geometry = v[tr];
-        if (d.vie === 'tourne') pivot.rotation.z = t * 1.2; else if (d.vie === 'saute') pivot.position.y = centre.y + Math.abs(Math.sin(w)) * .22;
+        if (d.vie === 'tourne') pivot.rotation.z = t * 1.2; else if (d.vie === 'toupie') pivot.rotation.y = t * 2.2 * (i % 2 ? 1 : -.7); else if (d.vie === 'flotte') pivot.position.y = centre.y + Math.sin(w) * .07; else if (d.vie === 'pulse') pivot.scale.setScalar(1 + Math.sin(w * 1.5) * .06); else if (d.vie === 'glisse') pivot.position.x = centre.x + Math.sin(w * .6) * .55;
+        else if (d.vie === 'saute') pivot.position.y = centre.y + Math.abs(Math.sin(w)) * .22;
         else if (d.vie === 'balance') pivot.rotation.y = Math.sin(w * .7) * .35; else if (d.vie === 'souffle') pivot.scale.y = 1 + Math.sin(w * 5) * .25; }); }
     for (const l of liens) if (l.vif) l.mat.dashOffset = -t * 1.4;
   }
@@ -106,18 +122,18 @@ export function creerScene(el, cb) {
 
   function ajouter(d, tard = 0) {
     const g = machine(d.type); g.position.set(d.x, 0, d.z);
-    const anneau = new T.Mesh(new T.RingGeometry(1.95, 2.15, 48), new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false })); anneau.rotation.x = -Math.PI / 2; anneau.position.y = .01; anneau.visible = false; g.add(anneau);
+    const anneau = new T.Mesh(style.pix ? new T.RingGeometry(2.2, 2.42, 4, 1, Math.PI / 4) : new T.RingGeometry(1.95, 2.15, 48), new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false })); anneau.rotation.x = -Math.PI / 2; anneau.position.y = .01; anneau.visible = false; g.add(anneau);
     const prise = new T.Mesh(new T.BoxGeometry(2.8, 2.8, 2.8), new T.MeshBasicMaterial({ visible: false })); prise.position.y = 1.2; prise.userData.bloc = d.id; g.add(prise);
-    const port = new T.Group(), boule = new T.Mesh(new T.SphereGeometry(.24, 16, 12), mats.v), bord = new T.Mesh(boule.geometry, contour), zone = new T.Mesh(new T.SphereGeometry(.6, 8, 6), new T.MeshBasicMaterial({ visible: false })); zone.userData.port = d.id; port.add(boule, bord, zone); port.position.set(1.65, .2, 0); port.visible = edition; g.add(port);
+    const port = new T.Group(), boule = new T.Mesh(new T.SphereGeometry(.24, 16, 12), style.mats[style.pix ? 'y*' : 'v']), bord = new T.Mesh(boule.geometry, contour), zone = new T.Mesh(new T.SphereGeometry(.6, 8, 6), new T.MeshBasicMaterial({ visible: false })); zone.userData.port = d.id; port.add(boule, bord, zone); port.position.set(1.65, .2, 0); port.visible = edition; g.add(port);
     const nom = document.createElement('button'); nom.type = 'button'; nom.className = 'nom'; nom.dataset.etat = ''; nom.append(document.createElement('b'), document.createElement('span')); nom.onclick = () => cb.choix(d.id);
     const bulle = document.createElement('div'); bulle.className = 'bulle'; couche.append(nom, bulle); scene.add(g);
-    const b = { d, g, anneau, prise, port, zone, nom, bulle, etat: '', ecl: 0, legendes: [] }; blocs.set(d.id, b); renommer(d.id, d.nom); poser(b);
+    const b = { d, g, anneau, prise, port, zone, nom, bulle, etat: '', ecl: 0, legendes: [] }; blocs.set(d.id, b); ranger(); renommer(d.id, d.nom); poser(b);
     const ps = g.userData.pieces.map(p => p.userData);
     animate(ps, { k: [0, 1], duration: DUR(900), delay: calme.matches ? 0 : stagger(90, { start: tard }), ease: calme.matches ? 'linear' : createSpring({ stiffness: 90, damping: 11 }), onUpdate: () => { poser(b); demande(); }, onComplete: () => { ps.forEach(u => u.k = 1); poser(b); demande(); } });
     return b;
   }
   const renommer = (id, n) => { const b = blocs.get(id); if (b) { b.d.nom = n; b.nom.firstChild.textContent = n || M[b.d.type].nom; demande(); } };
-  function retirer(id) { const b = blocs.get(id); if (!b) return; scene.remove(b.g); b.anneau.geometry.dispose(); b.anneau.material.dispose(); b.nom.remove(); b.bulle.remove(); b.legendes.forEach(([e]) => e.remove()); blocs.delete(id); if (choisi === id) choisi = null; demande(); }
+  function retirer(id) { const b = blocs.get(id); if (!b) return; scene.remove(b.g); b.anneau.geometry.dispose(); b.anneau.material.dispose(); b.nom.remove(); b.bulle.remove(); b.legendes.forEach(([e]) => e.remove()); blocs.delete(id); if (choisi === id) choisi = null; ranger(); demande(); }
 
   // Liens : flèches au sol ; le retour passe par-dessus.
   function courbe(a, b, retour) {
@@ -126,14 +142,17 @@ export function creerScene(el, cb) {
     return new T.QuadraticBezierCurve3(p, m, q);
   }
   function dessinerLien(l) {
-    const a = blocs.get(l.d.de), b = blocs.get(l.d.vers); if (!a || !b) return; l.c = courbe(a.g.position, b.g.position, l.d.retour);
+    const a = blocs.get(l.d.de), b = blocs.get(l.d.vers); if (!a || !b) return;
+    if (l.duct) { const pris = []; for (const o of liens) if (o !== l && o.duct && o.c) for (let i = 1, n = Math.ceil(o.c.L * 2); i < n; i++) pris.push(o.c.getPoint(i / n)); l.c = monde.trace(a.g.position, b.g.position, [...blocs.values()].filter(x => x !== a && x !== b).map(x => x.g.position), pris); monde.poser(l); ranger(); return; }
+    l.c = courbe(a.g.position, b.g.position, l.d.retour);
     const pts = l.c.getPoints(18), s = []; for (let i = 0; i < pts.length - 1; i++) s.push(...pts[i].toArray(), ...pts[i + 1].toArray());
     const fin = pts.at(-1), t = l.c.getTangent(1), n = V3(-t.z, 0, t.x).normalize(); for (const k of [-1, 1]) { const o = fin.clone().addScaledVector(t, -.45).addScaledVector(n, k * .28); s.push(...fin.toArray(), ...o.toArray()); }
     l.o.geometry.dispose(); l.o.geometry = traits(s, alea(l.d.de.length * 97 + l.d.vers.length + 5), .05); l.o.computeLineDistances();
   }
-  function lier(d) { const mat = new T.LineMaterial({ linewidth: 2.4, dashed: !!d.retour, dashSize: .3, gapSize: .22 }), o = new T.LineSegments2(new T.LineSegmentsGeometry(), mat); o.frustumCulled = false; scene.add(o); const l = { d, mat, o, vif: false }; liens.push(l); dessinerLien(l); teinterLien(l); demande(); }
-  const teinterLien = l => { l.mat.dashed = l.vif || !!l.d.retour; l.mat.needsUpdate = true; l.mat.color.set(l.vif ? ETAT.actif : l.d.retour ? ETAT.echec : U.uEncre.value); };
-  function delier(de, vers) { const i = liens.findIndex(l => l.d.de === de && l.d.vers === vers); if (i >= 0) { const [l] = liens.splice(i, 1); scene.remove(l.o); l.o.geometry.dispose(); l.mat.dispose(); demande(); } }
+  function lier(d) { const mat = new T.LineMaterial({ linewidth: 2.4, dashed: !!d.retour, dashSize: .3, gapSize: .22 }), o = new T.LineSegments2(new T.LineSegmentsGeometry(), mat); o.frustumCulled = false; scene.add(o); const l = { d, mat, o, vif: false }; if (style.pix && !d.retour) { l.duct = monde.conduit(); l.duct.frustumCulled = false; o.visible = false; scene.add(l.duct); } liens.push(l); dessinerLien(l); teinterLien(l); demande(); }
+  const teinterLien = l => { l.mat.dashed = l.vif || !!l.d.retour; l.mat.needsUpdate = true; l.mat.color.set(l.vif ? ETAT.actif : l.d.retour ? (style.pix ? '#ff6a55' : ETAT.echec) : U.uEncre.value); if (l.duct) l.duct.material.uniforms.uV.value = l.vif ? 1 : 0; };
+  const ranger = () => { if (!style.pix) return; monde.ranger([...blocs.values()].map(b => b.g.position), liens.filter(l => l.duct && l.c).map(l => l.c)); monde.maj(U.uT.value, liens); };
+  function delier(de, vers) { const i = liens.findIndex(l => l.d.de === de && l.d.vers === vers); if (i >= 0) { const [l] = liens.splice(i, 1); scene.remove(l.o); l.o.geometry.dispose(); l.mat.dispose(); if (l.duct) { scene.remove(l.duct); l.duct.geometry.dispose(); l.duct.material.dispose(); } ranger(); demande(); } }
 
   function charger(p) {
     trajetNo++; if (colis) { scene.remove(colis); colis = null; }
@@ -175,7 +194,7 @@ export function creerScene(el, cb) {
   // Voyage d'un colis de bloc en bloc.
   async function trajet(ids, dire) {
     const no = ++trajetNo; choisir(null); if (colis) scene.remove(colis);
-    colis = new T.Group(); const f = { g: new T.BoxGeometry(.7, .5, .5) }, q = prepare(f, 'colis'); colis.add(new T.Mesh(f.g, mats.o), new T.Mesh(q.h, contour), new T.LineSegments2(q.l[0], trait)); scene.add(colis);
+    colis = new T.Group(); const f = { g: new T.BoxGeometry(.7, .5, .5) }, q = prepare(f, 'colis'); colis.add(new T.Mesh(f.g, style.mats[style.pix ? 'o*' : 'o']), new T.Mesh(q.h, contour)); if (!style.pix) colis.add(new T.LineSegments2(q.l[0], trait)); scene.add(colis);
     const moi = colis;
     for (let i = 0; i < ids.length && no === trajetNo; i++) {
       const b = blocs.get(ids[i]); if (!b) continue; dire?.(ids[i]); colis.position.set(b.g.position.x, 3.1, b.g.position.z); vers(V3(b.g.position.x, 1.2, b.g.position.z), W < 520 ? 30 : 25);
@@ -210,10 +229,10 @@ export function creerScene(el, cb) {
   addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
   R.domElement.addEventListener('contextmenu', e => e.preventDefault()); ctl.addEventListener('change', demande); R.domElement.addEventListener('webglcontextrestored', demande);
 
-  function theme() { const noir = matchMedia('(prefers-color-scheme: dark)').matches; U.uSombre.value = noir ? 1 : 0; U.uFond.value.set(noir ? '#121212' : '#ffffff'); U.uEncre.value.set(noir ? '#e3e3e8' : '#1e1e1e'); trait.color.copy(U.uEncre.value); liens.forEach(teinterLien); demande(); }
+  function theme() { if (style.pix) { U.uSombre.value = 1; U.uFond.value.set('#1b1215'); U.uEncre.value.set('#120c0f'); liens.forEach(teinterLien); return demande(); } const noir = matchMedia('(prefers-color-scheme: dark)').matches; U.uSombre.value = noir ? 1 : 0; U.uFond.value.set(noir ? '#121212' : '#ffffff'); U.uEncre.value.set(noir ? '#e3e3e8' : '#1e1e1e'); trait.color.copy(U.uEncre.value); liens.forEach(teinterLien); demande(); }
   R.outputColorSpace = 'srgb-linear'; theme(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
-  const taille = (w, h) => { W = w; H = h; const d = Math.min(devicePixelRatio, finesse); R.setPixelRatio(d); R.setSize(w, h); U.uDpr.value = d; U.uRes.value.set(w, h); cam.aspect = w / h; decaler(); demande(); };
-  let touchee = false; for (const t of ['pointerdown', 'wheel']) el.addEventListener(t, () => { touchee = true; }, { passive: true, capture: true }); const obs = new ResizeObserver(([e]) => { const { width: w, height: h } = e.contentRect; if (w < 10 || h < 10) return; const gros = Math.abs(w - W) > 60; taille(w, h); if (!choisi && (gros || !touchee)) cadrer(null, 0); }); obs.observe(el);
+  const taille = (w, h) => { W = w; H = h; const d = style.pix ? (w < 700 ? 1 : .5) : Math.min(devicePixelRatio, finesse); R.setPixelRatio(d); R.setSize(w, h); U.uDpr.value = d; U.uRes.value.set(w, h); cam.aspect = w / h; decaler(); demande(); };
+  let touchee = false; for (const t of ['pointerdown', 'wheel']) el.addEventListener(t, () => { touchee = true; vuA = performance.now(); demande(); }, { passive: true, capture: true }); const obs = new ResizeObserver(([e]) => { const { width: w, height: h } = e.contentRect; if (w < 10 || h < 10) return; const gros = Math.abs(w - W) > 60; taille(w, h); if (!choisi && (gros || !touchee)) cadrer(null, 0); }); obs.observe(el);
 
   // Petites images des machines pour la palette.
   function vignettes() {
@@ -222,10 +241,15 @@ export function creerScene(el, cb) {
   }
   function image(titre) {   // toujours le circuit entier, quel que soit l'écran
     const vue = [W, H, ctl.target.clone(), cam.position.clone()]; taille(1600, 1000); cadrer(null, 0); cam.lookAt(ctl.target); cam.updateMatrixWorld();
-    R.render(scene, cam); const d = R.getPixelRatio(), k = document.createElement('canvas'); k.width = W * d; k.height = H * d; const x = k.getContext('2d'); x.scale(d, d); x.fillStyle = '#' + U.uFond.value.getHexString('srgb-linear'); x.fillRect(0, 0, W, H); x.drawImage(R.domElement, 0, 0, W, H);
-    x.fillStyle = '#' + U.uEncre.value.getHexString('srgb-linear'); x.textAlign = 'center'; x.font = '22px Virgil'; for (const b of blocs.values()) { const [a, y] = proj(b.g.position.x, 0, b.g.position.z + 1.75); x.fillText(b.nom.firstChild.textContent, a, y + 22); } x.textAlign = 'left'; x.font = '36px Virgil'; x.fillText(titre, 24, 46); taille(vue[0], vue[1]); ctl.target.copy(vue[2]); cam.position.copy(vue[3]); demande(); return new Promise(r => k.toBlob(r));
+    R.render(scene, cam); const d = R.getPixelRatio(), k = document.createElement('canvas'); k.width = W * d; k.height = H * d; const x = k.getContext('2d'); x.scale(d, d); if (style.pix) x.imageSmoothingEnabled = false; x.fillStyle = '#' + U.uFond.value.getHexString('srgb-linear'); x.fillRect(0, 0, W, H); x.drawImage(R.domElement, 0, 0, W, H);
+    x.fillStyle = style.pix ? '#f3e2d2' : '#' + U.uEncre.value.getHexString('srgb-linear'); x.textAlign = 'center'; const police = style.pix ? 'Pixelify' : 'Virgil'; x.font = '22px ' + police; for (const b of blocs.values()) { const [a, y] = proj(b.g.position.x, 0, b.g.position.z + 1.75); x.fillText(b.nom.firstChild.textContent, a, y + 22); } x.textAlign = 'left'; x.font = '36px ' + police; x.fillText(titre, 24, 46); taille(vue[0], vue[1]); ctl.target.copy(vue[2]); cam.position.copy(vue[3]); demande(); return new Promise(r => k.toBlob(r));
   }
   return { charger, ajouter: b => ajouter({ ...b }), retirer, renommer, lier: l => lier({ ...l }), delier, etats, eclater, choisir, cadrer: () => cadrer(), trajet, stop: () => trajetNo++, vignettes, image, demande,
+    style(nom) {   // change tout l'habillage sans toucher à la vue ni au pipeline
+      if (!STYLES[nom] || style === STYLES[nom]) return; const B = [...blocs.values()].map(b => b.d), L = liens.map(l => l.d), garde = choisi; trajetNo++; if (colis) { scene.remove(colis); colis = null; } choisi = null; [...blocs.keys()].forEach(retirer); [...liens].forEach(l => delier(l.d.de, l.d.vers));
+      style = STYLES[nom]; el.classList.toggle('pixels', !!style.pix); U.uEp.value = style.pix ? 5 : 3.6; if (style.pix && !monde) { monde = creerMonde(U, c => MATS_E[c], contour); scene.add(monde.g); } plan.visible = !style.pix; if (monde) monde.g.visible = !!style.pix; vuA = performance.now();
+      theme(); if (W > 1) taille(W, H); B.forEach((b, i) => ajouter(b, i * 40)); L.forEach(lier); if (style.pix) monde.maj(0, liens); if (garde) choisir(garde, !edition); demande();
+    },
     bouger: (id, x, z) => { const b = blocs.get(id); if (b) { b.d.x = x; b.d.z = z; b.g.position.set(x, 0, z); liens.forEach(dessinerLien); demande(); } },
     edition: v => { edition = v; decaler(); blocs.forEach(b => b.port.visible = v); demande(); }, surEcran: (x, y) => { vise({ clientX: x, clientY: y }); const p = auSol(); return p && { x: cran(p.x), z: cran(p.z) }; }, centre: () => ({ x: cran(ctl.target.x), z: cran(ctl.target.z) }), mesures: () => ({ ...R.info.render, images: R.info.render.frame }) };
 }

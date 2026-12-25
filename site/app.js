@@ -19,6 +19,13 @@ let minuteur; const toast = (t, action, f) => { $('toast').replaceChildren(t, ac
 let S; try { S = creerScene($('scene'), { choix, deplace, lien: relier }); } catch { $('scene').append(el('p', 'petit', 'La 3D n’est pas disponible sur cet appareil. Le suivi reste à jour ci-contre.')); const rien = () => { }; S = new Proxy({}, { get: (_, k) => k === 'vignettes' ? () => ({}) : k === 'centre' ? () => ({ x: 0, z: 0 }) : k === 'trajet' ? async () => { } : rien }); }
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') window.__scene = S;
 
+/* ---- Style ---- */
+let habit = new URLSearchParams(location.search).get('style') || local.lire('style') || 'croquis'; if (habit !== 'erekir') habit = 'croquis';
+function habiller(n) { habit = n; document.documentElement.dataset.style = n; $('style').textContent = (innerWidth < 480 ? '' : 'Style ') + (n === 'erekir' ? 'Croquis' : 'Erekir'); S.style(n); $('palette').replaceChildren(); if (edition) palette(); }
+$('style').onclick = () => { habiller(habit === 'erekir' ? 'croquis' : 'erekir'); local.ecrire('style', habit); };
+
+$('sortir').onclick = async () => { await fetch('/__garde/sortir', { method: 'POST', redirect: 'manual' }); location.href = '/'; };
+
 /* ---- Données ---- */
 async function lire() {
   try {
@@ -28,8 +35,8 @@ async function lire() {
       if (r.status === 404 && !D || new URLSearchParams(location.search).has('demo')) { demo = await import('./demo.js'); return lire(); }
       if (!r.ok) throw 0; const t = await r.text(); if (t === brut) return perime(); const d = JSON.parse(t); brut = t; D = d;
     }
-    perime(); $('acces').hidden = !D.public; if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
-  } catch (e) { alerte('Données illisibles. Recharge la page : le code d’accès a peut-être expiré.'); if (e) console.error(e); }
+    perime(); $('acces').hidden = !D.public; $('sortir').hidden = !D.google || !!D.public; if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
+  } catch (e) { alerte('Données illisibles. Recharge la page : ta connexion a peut-être expiré.'); if (e) console.error(e); }
 }
 const alerte = t => { if ($('alerte').textContent !== t) $('alerte').textContent = t; }, debut = Date.now();
 const perime = () => { const a = Date.now() / 1000 - D.maj; alerte(D.demo ? 'Démonstration : ces données sont inventées.' : a > (D.public ? 150 : 40) && Date.now() - debut > 15000 ? `Données arrêtées depuis ${duree(a)}.` : ''); };
@@ -90,7 +97,7 @@ function etats() {
 }
 function phrase(vif) {
   const a = D.agents.filter(x => x.actif), h = a.find(x => x.role !== 'Claude') || a[0], pro = D.crons.find(c => c.nom === 'radar-issue-fix')?.prochaine;
-  $('phrase').textContent = voyage ? voyage === true ? '' : voyage : edition ? (reliant ? 'Touche le bloc d’arrivée' : 'Glisse un bloc, tire la boule violette pour relier') : vif?.f.etat === 'debut' ? `${court(vif.cle)} : ${FAIRE[vif.f.etape]}` : id !== 'principal' ? P.nom : h ? `${h.role} travaille` : pro ? `Tout est calme. Prochaine vérification à ${heure(pro)}` : 'Tout est calme';
+  $('phrase').textContent = voyage ? voyage === true ? '' : voyage : edition ? (reliant ? 'Touche le bloc d’arrivée' : 'Glisse un bloc, tire la boule violette pour relier') : vif?.f.etat === 'debut' ? `${court(vif.cle)}\u00a0: ${FAIRE[vif.f.etape]}` : id !== 'principal' ? P.nom : h ? `${h.role} travaille` : pro ? `Tout est calme. Prochaine vérification à ${heure(pro)}` : 'Tout est calme';
 }
 
 /* ---- Affichage ---- */
@@ -145,5 +152,5 @@ function panneau() {
 }
 $('tirette').onclick = () => { const g = $('panneau').classList.toggle('grand'); $('tirette').textContent = g ? 'Réduire' : 'Agrandir'; $('tirette').setAttribute('aria-expanded', g); };
 addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dialogue').open) return; if (e.key === 'Escape') { reliant = null; choix(null); phrase(); } if (!edition) return; if (choisi && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); retirer(choisi); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? remonter(refaire, hist) : remonter(hist, refaire); } });
-let tour; const boucle = async () => { clearTimeout(tour); if (document.hidden) return; await lire(); tour = setTimeout(boucle, D?.public ? 15000 : 4000); };
+habiller(habit); let tour; const boucle = async () => { clearTimeout(tour); if (document.hidden) return; await lire(); tour = setTimeout(boucle, D?.public ? 15000 : 4000); };
 document.addEventListener('visibilitychange', boucle); boucle();

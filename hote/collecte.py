@@ -205,7 +205,7 @@ def atelier():
     return _at
 
 def passe(vu=True):
-    d = {"maj": int(time.time()), "sources": [], "boucle_active": (HER / "scripts/suivi_pr.py").exists()}; at = atelier()
+    d = {"maj": int(time.time()), "sources": [], "boucle_active": (HER / "scripts/suivi_pr.py").exists(), "google": bool(CONF.get("google_client"))}; at = atelier()
     def src(nom, f, vide, lent=0):
         h, v = LENT.get(nom, (0, vide))
         if lent and time.time() - h < lent * (1 if vu else 5): d[nom] = v; return
