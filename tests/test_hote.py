@@ -69,8 +69,9 @@ class Publique(unittest.TestCase):
                  "crons": [{"nom": n, "actif": True, "derniere": "", "prochaine": "", "etat": "ok"} for n in ("suivi-pr", X)], "github": [g("ouvert"), g(X)], "depots": [{"nom": "moi/ouvert", "public": True}, {"nom": "moi/PRIVE", "public": False}],
                  "environnements": [site("prod-ouvert", "a.test"), site("prod-PRIVE", "PRIVE.test"), site("prod-ouvert", "PRIVE.test", code=True), site("prod-page", "page.test")],
                  "pipelines": [pipe(id="principal", depot=X, objectif=X, blocs=[{**b, "note": X} for b in pipe()["blocs"]]), pipe(nom=X)]}
-            v = collecte.publique(d); self.assertNotIn(X, json.dumps(v)); self.assertEqual((len(v["evenements"]), len(v["github"]), len(v["environnements"]), len(v["pipelines"])), (1, 1, 2, 1))
+            v = collecte.publique(d); self.assertNotIn(X, json.dumps(v)); self.assertEqual((len(v["evenements"]), len(v["github"]), len(v["environnements"]), len(v["pipelines"])), (1, 0, 2, 1))
+            for x in ("ouvert", "a.test", "page.test", "https://", "moi/"): self.assertNotIn(x, json.dumps(v))   # ni nom, ni adresse, ni lien, même pour un dépôt public
             self.assertEqual([g["quoi"] for g in v["agents"][0]["gestes"]], ["lit un fichier", "travaille", "lance les tests", "travaille"])
-            self.assertEqual(collecte.publique({**d, "depots": []})["github"], [])   # visibilité inconnue : rien ne sort
+            self.assertEqual(collecte.publique({**d, "depots": []})["evenements"], [])   # visibilité inconnue : rien ne sort
 
 if __name__ == "__main__": unittest.main()

@@ -183,19 +183,19 @@ def depots():
 
 PHRASES = {t for _, t in GESTES} | set(OUTILS.values()) | {"travaille"}
 def publique(d):
-    """Ce que tout le monde peut voir. Liste blanche : ce qui n'est pas recopié ici n'est pas publié."""
-    pub = {x["nom"] for x in d["depots"] if x.get("public") is True}; gh = lambda u: u if str(u).startswith("https://github.com/") else ""
+    """Ce que tout le monde peut voir. Liste blanche : ce qui n'est pas recopié ici n'est pas publié.
+    Ni nom de dépôt, ni titre, ni adresse, ni lien : la page affiche une barre vide à la place et propose de se connecter."""
+    pub = {x["nom"] for x in d["depots"] if x.get("public") is True}; num = {}
     def dire(q):
         if q in PHRASES: return q
         return next((f"{v} un fichier" for v in ("lit", "écrit", "modifie") if q.startswith(v + " ")), "travaille")
     p = next((p for p in d["pipelines"] if p["id"] == "principal"), None)
-    return {"public": True, "maj": d["maj"], "sources": [], "boucle_active": d["boucle_active"], "sujets": [], "journal": [], "depots": [], "propositions": [], "resultats": [], "crons_en_cours": [],
-            "evenements": [{**{k: e[k] for k in ("ts", "cle", "etape", "etat")}, "detail": "", "url": gh(e["url"])} for e in d["evenements"] if e["cle"].split("#")[0] in pub],
+    return {"public": True, "google": bool(d.get("google")), "maj": d["maj"], "sources": [], "boucle_active": d["boucle_active"], "sujets": [], "journal": [], "depots": [], "propositions": [], "resultats": [], "crons_en_cours": [], "github": [],
+            "evenements": [{**{k: e[k] for k in ("ts", "etape", "etat")}, "cle": f"demande-{num.setdefault(e['cle'], len(num) + 1)}", "detail": "", "url": ""} for e in d["evenements"] if e["cle"].split("#")[0] in pub],
             "agents": [{"id": str(n), "role": a["role"], "profil": "", "origine": "", "modele": "", "debut": a["debut"], "fin": a["fin"], "actif": a["actif"], "cout": 0, "gestes": [{"ts": g["ts"], "quoi": dire(g["quoi"])} for g in a["gestes"]]} for n, a in enumerate(d["agents"])],
             "sessions": {k: d["sessions"].get(k, 0) for k in ("sessions", "sous_agents")},
             "crons": [{k: c[k] for k in ("nom", "actif", "derniere", "prochaine", "etat")} for c in d["crons"] if c["nom"] in ("radar-issue-fix", "suivi-pr")],
-            "github": [{k: g[k] for k in ("genre", "depot", "numero", "titre", "url", "maj", "labels")} for g in d["github"] if f"{COMPTE}/{g['depot']}" in pub],
-            "environnements": [{k: e[k] for k in ("nom", "genre", "hote", "pret", "code", "cree")} for e in d["environnements"] if e["genre"] == "production" and not e["code"] and (e["hote"] == CONF.get("hote") or f"{COMPTE}/{e['nom'].removeprefix('prod-')}" in pub)],
+            "environnements": [{"nom": "", "genre": "production", "hote": "", "pret": e["pret"], "code": False, "cree": ""} for e in d["environnements"] if e["genre"] == "production" and not e["code"] and (e["hote"] == CONF.get("hote") or f"{COMPTE}/{e['nom'].removeprefix('prod-')}" in pub)],
             "pipelines": [{"id": "principal", "nom": p["nom"], "depot": "", "objectif": "", "blocs": [{**{k: b[k] for k in ("id", "type", "nom", "x", "z")}, "note": ""} for b in p["blocs"]], "liens": p["liens"]}] if p else []}
 
 _at = None

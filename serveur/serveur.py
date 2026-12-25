@@ -52,7 +52,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         try: n = int(self.headers.get("Content-Length", ""))
         except ValueError: n = -1
-        if not BOITE: self.close_connection = True; return self.js(405, {"erreur": "lecture seule"})
+        if not BOITE: self.close_connection = True; return self.js(405, {"erreur": "connecte-toi pour modifier"})
         if self.path != PREFIXE + "/api/action" or not 0 < n <= 65536: self.close_connection = True; return self.js(400, {"erreur": "demande invalide"})
         corps = self.rfile.read(n)
         # seule la page elle-même peut envoyer : un autre site ne peut poser ni cette origine ni cet en-tête

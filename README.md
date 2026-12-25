@@ -1,10 +1,10 @@
 # Pipeline 3D
 
-Un circuit d'agents dessiné à la main, en 3D : on le regarde tourner, on ouvre chaque machine en vue éclatée, on ajoute des blocs et on propose des changements à Claude.
+Un circuit d'agents en 3D : on le regarde tourner, on ouvre chaque machine en vue éclatée, on ajoute des blocs et on propose des changements à Claude.
 
 ![Aperçu avec des données inventées](docs/apercu.png)
 
-Deux styles : **croquis**, dessiné à la main, et **Erekir**, une usine en pixels inspirée de Mindustry (aucun fichier du jeu n'est utilisé).
+Deux styles : **Erekir** (par défaut), une usine en pixels inspirée de Mindustry (aucun fichier du jeu n'est utilisé), et **croquis**, dessiné à la main.
 
 ![Style Erekir](docs/erekir.png)
 
@@ -18,7 +18,7 @@ Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration
 
 ## Ce qu'on peut faire
 
-- **Deux vues** : une vitrine publique en lecture seule, et `/moi/` pour le propriétaire, derrière son authentification.
+- **Deux vues** : une vitrine publique où noms, titres et liens sont masqués (le serveur ne les envoie pas), et `/moi/` pour le propriétaire, derrière son authentification.
 - **Suivre** chaque agent en direct : ce qu'il fait, pour quelle demande, à quelle étape.
 - **Éclater** une machine : touche un bloc.
 - **Créer un pipeline** : glisse des blocs, tire la boule violette pour relier. Annuler et rétablir compris.
@@ -40,7 +40,7 @@ La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire r
 ## Installer chez toi
 
 1. Copie `config.exemple.json` en `config.json` et adapte-le.
-2. Protège `/moi/` : `google_client` (identifiant OAuth, retour `https://TON-SITE/__garde/retour`) et `google_comptes` (les seules adresses acceptées), ou bien `middleware`, une authentification Traefik déjà en place. **L'une des deux est obligatoire** : cet espace montre des dépôts privés et accepte des actions. La vitrine ne reçoit que les données des dépôts publics.
+2. Protège `/moi/` : `google_client` (identifiant OAuth, retour `https://TON-SITE/__garde/retour`) et `google_comptes` (les seules adresses acceptées), ou bien `middleware`, une authentification Traefik déjà en place. **L'une des deux est obligatoire** : cet espace montre des dépôts privés et accepte des actions. La vitrine ne reçoit ni nom, ni titre, ni lien.
 3. Lance `python3 deploiement/deployer.py`, puis installe `deploiement/pipeline-collecte.service`.
 
 `hote/collecte.py` lit les fichiers de [Hermes](https://github.com/NousResearch/hermes-agent) et de Claude Code ; pour d'autres agents, c'est le fichier à adapter.
@@ -49,7 +49,8 @@ La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire r
 
 ```sh
 npm test                                  # règles, actions, serveur
-node outils/vitrine.mjs                   # la vitrine ne permet aucune modification
+node tests/convoyeurs.mjs                 # tracé des convoyeurs
+node outils/vitrine.mjs                   # la vitrine ne montre rien de privé et demande de se connecter
 node outils/capture.mjs demo              # parcours complet dans un navigateur (Playwright)
 ```
 

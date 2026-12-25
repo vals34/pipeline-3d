@@ -11,3 +11,4 @@ jobs:
         with: {python-version: "3.13"}
       - run: python -m unittest discover -s tests
       - run: for f in site/*.js; do node --check "$f"; done
+      - run: node tests/convoyeurs.mjs
