@@ -1,0 +1,158 @@
+{
+"id": "principal",
+"nom": "Circuit principal",
+"depot": "",
+"objectif": "",
+"blocs": [
+{
+"id": "message",
+"type": "message",
+"nom": "Ton message",
+"note": "",
+"x": -10,
+"z": -5
+},
+{
+"id": "claude",
+"type": "claude",
+"nom": "Claude",
+"note": "",
+"x": -5,
+"z": -5
+},
+{
+"id": "issue",
+"type": "issue",
+"nom": "Issue GitHub",
+"note": "",
+"x": -6,
+"z": 1
+},
+{
+"id": "hermes",
+"type": "hermes",
+"nom": "Hermes",
+"note": "",
+"x": 0,
+"z": -3
+},
+{
+"id": "agents",
+"type": "agents",
+"nom": "Sous-agents",
+"note": "",
+"x": 5.5,
+"z": -3
+},
+{
+"id": "tests",
+"type": "tests",
+"nom": "Tests",
+"note": "",
+"x": 11,
+"z": -3
+},
+{
+"id": "essai",
+"type": "essai",
+"nom": "Essai en ligne",
+"note": "",
+"x": 11,
+"z": 4
+},
+{
+"id": "relecture",
+"type": "relecture",
+"nom": "Relecture",
+"note": "",
+"x": 5.5,
+"z": 4
+},
+{
+"id": "accord",
+"type": "accord",
+"nom": "Ton accord",
+"note": "",
+"x": 3,
+"z": 10.5
+},
+{
+"id": "fusion",
+"type": "fusion",
+"nom": "Fusion",
+"note": "",
+"x": 0,
+"z": 5
+},
+{
+"id": "enligne",
+"type": "enligne",
+"nom": "En ligne",
+"note": "",
+"x": -5.5,
+"z": 7
+}
+],
+"liens": [
+{
+"de": "message",
+"vers": "claude",
+"retour": false
+},
+{
+"de": "claude",
+"vers": "hermes",
+"retour": false
+},
+{
+"de": "issue",
+"vers": "hermes",
+"retour": false
+},
+{
+"de": "hermes",
+"vers": "agents",
+"retour": false
+},
+{
+"de": "agents",
+"vers": "tests",
+"retour": false
+},
+{
+"de": "tests",
+"vers": "essai",
+"retour": false
+},
+{
+"de": "essai",
+"vers": "relecture",
+"retour": false
+},
+{
+"de": "relecture",
+"vers": "fusion",
+"retour": false
+},
+{
+"de": "relecture",
+"vers": "accord",
+"retour": false
+},
+{
+"de": "accord",
+"vers": "fusion",
+"retour": false
+},
+{
+"de": "fusion",
+"vers": "enligne",
+"retour": false
+},
+{
+"de": "relecture",
+"vers": "hermes",
+"retour": true
+}
+]
+}

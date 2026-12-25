@@ -1,0 +1,5 @@
+.vendor/
+config.json
+node_modules/
+captures/
+__pycache__/

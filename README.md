@@ -1,0 +1,49 @@
+# Pipeline 3D
+
+Un circuit d'agents dessiné à la main, en 3D : on le regarde tourner, on ouvre chaque machine en vue éclatée, on ajoute des blocs et on propose des changements à Claude.
+
+![Aperçu avec des données inventées](docs/apercu.png)
+
+## Essayer
+
+```sh
+cd site && python3 -m http.server 8000
+```
+
+Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration avec des données inventées.
+
+## Ce qu'on peut faire
+
+- **Suivre** chaque agent en direct : ce qu'il fait, pour quelle demande, à quelle étape.
+- **Éclater** une machine : touche un bloc.
+- **Créer un pipeline** : glisse des blocs, tire la boule violette pour relier. Annuler et rétablir compris.
+- **Proposer à Claude** une modification : elle arrive dans son journal, sa réponse s'affiche sur la page.
+- **Lancer** un pipeline : une issue GitHub est créée et la boucle autonome la traite.
+
+## Comment ça marche
+
+| Dossier | Rôle |
+|---|---|
+| `site/` | la page (three.js, anime.js, police Virgil), sans étape de construction |
+| `serveur/` | sert la page et dépose les actions dans un dossier ; n'a ni jeton ni sortie réseau |
+| `hote/` | rassemble les données, vérifie chaque action, puis agit |
+| `deploiement/` | mise en ligne sur K3s et service systemd |
+
+La collecte passe toutes les 60 secondes, ou 4 secondes quand quelqu'un regarde. L'image n'est redessinée que si quelque chose bouge.
+
+## Installer chez toi
+
+1. Copie `config.exemple.json` en `config.json` et adapte-le.
+2. Ajoute `middleware` : l'authentification Traefik devant la page. **Elle est obligatoire** : la page montre des dépôts privés et accepte des actions.
+3. Lance `python3 deploiement/deployer.py`, puis installe `deploiement/pipeline-collecte.service`.
+
+`hote/collecte.py` lit les fichiers de [Hermes](https://github.com/NousResearch/hermes-agent) et de Claude Code ; pour d'autres agents, c'est le fichier à adapter.
+
+## Tests
+
+```sh
+npm test                                  # règles, actions, serveur
+node outils/capture.mjs demo              # parcours complet dans un navigateur (Playwright)
+```
+
+Licence MIT. Bibliothèques incluses : voir `site/vendor/LICENCES.txt`.

@@ -1,0 +1,14 @@
+[Unit]
+Description=Collecte de la page Pipeline (données et actions)
+
+[Service]
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -u %h/work/pipeline-3d/hote/collecte.py --boucle
+Restart=always
+RestartSec=10
+MemoryMax=200M
+CPUQuota=30%
+Nice=10
+
+[Install]
+WantedBy=default.target
