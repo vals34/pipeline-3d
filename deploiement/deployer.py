@@ -7,8 +7,8 @@ import json, os, pathlib, secrets, shutil, subprocess, sys
 R = pathlib.Path(__file__).resolve().parent.parent; CONF = json.loads(pathlib.Path(os.environ.get("PIPELINE_CONFIG", R / "config.json")).read_text()); H = pathlib.Path.home()
 NS, HOTE = CONF.get("namespace", "prod-pipeline"), CONF["hote"]; ETAT = pathlib.Path(os.path.expanduser(CONF.get("etat", "~/.local/state/pipeline-3d")))
 IMAGE = "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
-GOOGLE = bool(CONF.get("google_client") and CONF.get("google_compte"))   # connexion Google (garde/), sinon « middleware »
-if not GOOGLE and not CONF.get("middleware"): sys.exit("config.json : « google_client » et « google_compte », ou « middleware », manquants. /moi/ montre des dépôts privés et accepte des actions : il doit être derrière une authentification.")
+GOOGLE = bool(CONF.get("google_client") and CONF.get("google_comptes"))   # connexion Google (garde/), sinon « middleware »
+if not GOOGLE and not CONF.get("middleware"): sys.exit("config.json : « google_client » et « google_comptes », ou « middleware », manquants. /moi/ montre des dépôts privés et accepte des actions : il doit être derrière une authentification.")
 
 def kubectl(*a, **k): return subprocess.run(["kubectl", *a], text=True, env={**os.environ, "KUBECONFIG": os.environ.get("KUBECONFIG", str(H / ".kube/config"))}, check=True, **k)
 
@@ -54,7 +54,7 @@ if GOOGLE:
     if not f.exists():
         with os.fdopen(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as h: h.write(secrets.token_hex(32))
     applis.append("garde"); prives = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10"]
-    objets += [{"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "garde", "namespace": NS}, "stringData": {"HOTE": HOTE, "CLIENT": CONF["google_client"], "COMPTE": CONF["google_compte"], "CLE": f.read_text().strip()}},
+    objets += [{"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "garde", "namespace": NS}, "stringData": {"HOTE": HOTE, "CLIENT": CONF["google_client"], "COMPTES": ",".join(CONF["google_comptes"]), "CLE": f.read_text().strip()}},
         # la garde ne sort que vers Internet en HTTPS, pour lire les clés publiques de Google
         {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "garde-vers-google", "namespace": NS}, "spec": {"podSelector": {"matchLabels": {"app": "garde"}}, "policyTypes": ["Egress"], "egress": [
             {"ports": [{"port": 443}], "to": [{"ipBlock": {"cidr": "0.0.0.0/0", "except": prives}}]}, {"ports": [{"port": 53, "protocol": "UDP"}, {"port": 53}], "to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}}}]}]}},

@@ -1,16 +1,16 @@
-"""Garde de l'espace privé : connexion avec Google, un seul compte accepté. Appelée par Traefik (forwardAuth).
+"""Garde de l'espace privé : connexion avec Google, seuls les comptes choisis sont acceptés. Appelée par Traefik (forwardAuth).
   GET  /verif            200 si la session est valable, sinon 401 et la page de connexion
   GET  /__garde/entrer   part chez Google
   POST /__garde/retour   Google renvoie un jeton d'identité signé : on le vérifie ici, sans mot de passe d'application
   POST /__garde/sortir   ferme la session
-Réglages (variables) : HOTE, CLIENT (identifiant OAuth), COMPTE (adresse acceptée), CLE (aléatoire ; la changer ferme toutes les sessions)."""
+Réglages (variables) : HOTE, CLIENT (identifiant OAuth), COMPTES (adresses acceptées, séparées par des virgules), CLE (aléatoire ; la changer ferme toutes les sessions)."""
 import base64, hashlib, hmac, html, json, os, re, secrets, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 E_ = os.environ
-HOTE, CLIENT, COMPTE, CLE = E_["HOTE"], E_["CLIENT"].strip(), E_["COMPTE"].strip().lower(), E_["CLE"].strip().encode()
-if not re.fullmatch(r"[\w-]+\.apps\.googleusercontent\.com", CLIENT) or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", COMPTE) or len(CLE) < 32: raise SystemExit("réglages invalides : la garde refuse de démarrer")
+HOTE, CLIENT, COMPTES, CLE = E_["HOTE"], E_["CLIENT"].strip(), sorted(c.strip().lower() for c in E_["COMPTES"].split(",") if c.strip()), E_["CLE"].strip().encode()
+if not re.fullmatch(r"[\w-]+\.apps\.googleusercontent\.com", CLIENT) or not COMPTES or not all(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", c) for c in COMPTES) or len(CLE) < 32: raise SystemExit("réglages invalides : la garde refuse de démarrer")
 CERTS = E_.get("CERTS", "https://www.googleapis.com/oauth2/v3/certs")   # remplacé seulement par les tests
 GOOGLE, EMETTEURS = "https://accounts.google.com/o/oauth2/v2/auth", ("https://accounts.google.com", "accounts.google.com")
 SESSION, ESSAI, JOURS = "__Host-garde", "__Host-garde-essai", 7
@@ -18,7 +18,7 @@ RETOUR = f"https://{HOTE}/__garde/retour"
 verrou, certs = threading.Lock(), {"cles": {}, "fin": 0, "essai": 0}
 
 class Refus(Exception): pass
-def signe(genre, texte): return hmac.new(CLE, f"{genre}|{CLIENT}|{COMPTE}|{texte}".encode(), hashlib.sha256).hexdigest()
+def signe(genre, texte): return hmac.new(CLE, f"{genre}|{CLIENT}|{','.join(COMPTES)}|{texte}".encode(), hashlib.sha256).hexdigest()
 def b64(s):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", s): raise Refus("jeton illisible")
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
@@ -59,7 +59,7 @@ def identite(jeton, nonce):
     if corps.get("iss") not in EMETTEURS or corps.get("aud") != CLIENT or corps.get("azp", CLIENT) != CLIENT: raise Refus("jeton destiné à un autre site")
     if num("exp") < m or not m - 900 < num("iat") < m + 60: raise Refus("connexion expirée, recommence")
     if not hmac.compare_digest(str(corps.get("nonce", "")).encode(), nonce.encode()): raise Refus("connexion expirée, recommence")
-    if corps.get("email_verified") is not True or str(corps.get("email", "")).lower() != COMPTE: raise Refus("ce compte Google n’a pas accès")
+    if corps.get("email_verified") is not True or str(corps.get("email", "")).lower() not in COMPTES: raise Refus("ce compte Google n’a pas accès")
     return corps
 
 PAGE = """<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Connexion</title><style>

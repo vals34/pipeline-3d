@@ -31,7 +31,7 @@ Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration
 |---|---|
 | `site/` | la page (three.js, anime.js, police Virgil), sans étape de construction |
 | `serveur/` | sert la page et dépose les actions dans un dossier ; n'a ni jeton ni sortie réseau |
-| `garde/` | connexion avec Google devant `/moi/`, un seul compte accepté |
+| `garde/` | connexion avec Google devant `/moi/`, seuls les comptes choisis sont acceptés |
 | `hote/` | rassemble les données, vérifie chaque action, puis agit |
 | `deploiement/` | mise en ligne sur K3s et service systemd |
 
@@ -40,7 +40,7 @@ La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire r
 ## Installer chez toi
 
 1. Copie `config.exemple.json` en `config.json` et adapte-le.
-2. Protège `/moi/` : `google_client` (identifiant OAuth, retour `https://TON-SITE/__garde/retour`) et `google_compte` (la seule adresse acceptée), ou bien `middleware`, une authentification Traefik déjà en place. **L'une des deux est obligatoire** : cet espace montre des dépôts privés et accepte des actions. La vitrine ne reçoit que les données des dépôts publics.
+2. Protège `/moi/` : `google_client` (identifiant OAuth, retour `https://TON-SITE/__garde/retour`) et `google_comptes` (les seules adresses acceptées), ou bien `middleware`, une authentification Traefik déjà en place. **L'une des deux est obligatoire** : cet espace montre des dépôts privés et accepte des actions. La vitrine ne reçoit que les données des dépôts publics.
 3. Lance `python3 deploiement/deployer.py`, puis installe `deploiement/pipeline-collecte.service`.
 
 `hote/collecte.py` lit les fichiers de [Hermes](https://github.com/NousResearch/hermes-agent) et de Claude Code ; pour d'autres agents, c'est le fichier à adapter.
@@ -53,4 +53,4 @@ node outils/vitrine.mjs                   # la vitrine ne permet aucune modifica
 node outils/capture.mjs demo              # parcours complet dans un navigateur (Playwright)
 ```
 
-Licence MIT. Bibliothèques incluses : voir `site/vendor/LICENCES.txt`.
+Licence MIT avec exclusion d'Anthropic (voir `LICENSE`). Bibliothèques incluses : voir `site/vendor/LICENCES.txt`.

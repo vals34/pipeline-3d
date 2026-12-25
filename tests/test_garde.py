@@ -17,7 +17,7 @@ class Garde(unittest.TestCase):
             def log_message(s, *a): pass
         c.faux = HTTPServer(("127.0.0.1", 0), F); threading.Thread(target=c.faux.serve_forever, daemon=True).start()
         with socket.socket() as s: s.bind(("127.0.0.1", 0)); c.port = s.getsockname()[1]
-        c.env = {**os.environ, "HOTE": "page.test", "CLIENT": CLIENT, "COMPTE": COMPTE, "CLE": "k" * 40, "PORT": str(c.port), "CERTS": f"http://127.0.0.1:{c.faux.server_port}/"}
+        c.env = {**os.environ, "HOTE": "page.test", "CLIENT": CLIENT, "COMPTES": f"Second@exemple.test, {COMPTE}", "CLE": "k" * 40, "PORT": str(c.port), "CERTS": f"http://127.0.0.1:{c.faux.server_port}/"}
         c.p = subprocess.Popen([sys.executable, str(R / "garde/garde.py")], env=c.env, stdout=subprocess.DEVNULL)
         for _ in range(100):
             try: c.req("GET", "/sante"); break
@@ -46,6 +46,7 @@ class Garde(unittest.TestCase):
                "clé pirate": {"cle": "pirate", "kid": "bonne"}, "clé inconnue": {"cle": "pirate"}, "clé courte": {"cle": "courte"}, "alg none": {"alg": "none"}, "alg HS256": {"alg": "HS256"}, "nonce": {"nonce": "x"}}
         for nom, k in cas.items():
             with self.subTest(nom): c, e, n, _ = self.partir(); r = self.rentrer(c, e, self.jeton(**{"nonce": n, **k})); self.assertEqual(r.status, 403); self.assertIsNone(self.session(r))
+    def test_deuxieme_compte(self): c, e, n, _ = self.partir(); self.assertEqual(self.rentrer(c, e, self.jeton(n, email="second@exemple.test")).status, 303)
     def test_retour_vole(self):
         c, e, n, _ = self.partir(); c2 = self.partir()[0]; j = self.jeton(n)
         for a in ((c2, e, j), ("", e, j), (c, e[:-1] + ("0" if e[-1] != "0" else "1"), j), (c, "", j), (c, e, ""), (c, e, "a.b.c"), (c, e, j[:-6] + "AAAAAA"), (c, e, j.rsplit(".", 1)[0] + ".")): self.assertEqual(self.rentrer(*a).status, 403)
@@ -55,6 +56,6 @@ class Garde(unittest.TestCase):
         for s in ("https://pirate.test", "//pirate.test", "/moi/../x", "/autre", "/moi\\x"): c, e, n, _ = self.partir(s); self.assertEqual(self.rentrer(c, e, self.jeton(n)).getheader("Location"), "/moi/")
     def test_sortir(self): self.assertEqual([self.req("POST", "/__garde/sortir", "", Origin=o)[0].status for o in ("https://pirate.test", "https://page.test")], [403, 303])
     def test_reglages_manquants(self):
-        for k in ({"CLIENT": ""}, {"COMPTE": ""}, {"CLE": "court"}): self.assertNotEqual(subprocess.run([sys.executable, str(R / "garde/garde.py")], env={**self.env, **k}, capture_output=True, timeout=10).returncode, 0)
+        for k in ({"CLIENT": ""}, {"COMPTES": " , "}, {"COMPTES": "pas-une-adresse"}, {"CLE": "court"}): self.assertNotEqual(subprocess.run([sys.executable, str(R / "garde/garde.py")], env={**self.env, **k}, capture_output=True, timeout=10).returncode, 0)
 
 if __name__ == "__main__": unittest.main()
