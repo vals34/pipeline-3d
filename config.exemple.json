@@ -1,1 +1,1 @@
-{"compte":"mon-compte-github","hote":"pipeline.example.org","hermes":"~/.hermes","etat":"~/.local/state/pipeline-3d","depots":"~/work/infra-radar/infra/repos.json","journal":""}
+{"compte":"mon-compte-github","hote":"pipeline.example.org","proprietaire":"moi@example.org","client_google":"~/.config/pipeline-3d/client-google.json","hermes":"~/.hermes","etat":"~/.local/state/pipeline-3d","depots":"~/work/infra-radar/infra/repos.json","journal":""}

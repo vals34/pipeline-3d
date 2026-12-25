@@ -26,17 +26,18 @@ async function lire() {
     else {
       const r = await fetch('data.json', { cache: 'no-cache' });
       if (r.status === 404 && !D || new URLSearchParams(location.search).has('demo')) { demo = await import('./demo.js'); return lire(); }
-      if (!r.ok) throw 0; const t = await r.text(); if (t === brut) return perime(); const d = JSON.parse(t); brut = t; D = d;
+      if (r.status === 401 || r.status === 403) return alerte('Ta connexion a expiré. Recharge la page pour te reconnecter avec Google.'); if (!r.ok) throw 0; const t = await r.text(); if (t === brut) return perime(); const d = JSON.parse(t); brut = t; D = d;
     }
-    perime(); $('acces').hidden = !D.public; if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
-  } catch (e) { alerte('Données illisibles. Recharge la page : le code d’accès a peut-être expiré.'); if (e) console.error(e); }
+    perime(); acces(); if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
+  } catch (e) { alerte('Données illisibles. Recharge la page.'); if (e) console.error(e); }
 }
+const acces = () => { const a = $('acces'); a.hidden = !!D.demo; if (!D.public) { a.textContent = 'Déconnexion'; a.href = 'oauth2/sign_out?rd=/'; } };
 const alerte = t => { if ($('alerte').textContent !== t) $('alerte').textContent = t; }, debut = Date.now();
 const perime = () => { const a = Date.now() / 1000 - D.maj; alerte(D.demo ? 'Démonstration : ces données sont inventées.' : a > (D.public ? 150 : 40) && Date.now() - debut > 15000 ? `Données arrêtées depuis ${duree(a)}.` : ''); };
 async function agir(a) {
   if (demo) { const r = await demo.agir(a); await lire(); return r; }
   const r = await fetch('api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pipeline': '1' }, body: JSON.stringify(a) }), j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.erreur || 'envoi impossible');
+  if (r.status === 401) throw new Error('ta connexion a expiré. Recharge la page, ton brouillon est gardé'); if (!r.ok) throw new Error(j.erreur || 'envoi impossible');
   for (let i = 0; i < 25; i++) { await new Promise(k => setTimeout(k, 1200)); await lire(); const x = D.resultats.find(x => x.id === j.id); if (x && x.etat !== 'en_cours') { if (x.etat === 'ok') return x; throw new Error(x.message); } }
   throw new Error('pas encore de réponse du serveur : vérifie dans une minute avant de recommencer');
 }

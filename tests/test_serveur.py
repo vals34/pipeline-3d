@@ -38,12 +38,21 @@ class Vitrine(Serveur):
     test_refus = test_trop = test_action
 
 class Espace(Serveur):
-    """Sous /moi : rien ne répond en dehors du chemin protégé."""
-    def env(self): return {"BOITE": str(self.b), "PREFIXE": "/moi"}
+    """Sous /moi : rien ne répond en dehors du chemin protégé, ni à quelqu'un d'autre que le propriétaire."""
+    MOI = {"X_Forwarded_Email": "moi@exemple.test"}
+    def env(self): return {"BOITE": str(self.b), "PREFIXE": "/moi", "PROPRIETAIRE": "Moi@exemple.test"}
+    def lire(self, *us, **h): return [self.req("GET", u, **h)[0].status for u in us]
+    def poster(self, **h): return self.req("POST", "/moi/api/action", '{"type":"proposer"}', **{"Origin": O, "X_Pipeline": "1", "Content_Type": "application/json", **h})[0].status
     def test_page(self):
-        r = self.req("GET", "/moi")[0]; self.assertEqual((r.status, r.getheader("Location")), (308, "/moi/")); self.assertEqual([self.req("GET", u)[0].status for u in ("/moi/", "/moi/app.js", "/moi/data.json")], [200] * 3)
-        self.assertEqual([self.req("GET", u)[0].status for u in ("/", "/data.json", "/moix/data.json", "/moi/../data.json")], [404] * 4)
-    def test_action(self): self.assertEqual(self.agir(), 400); self.assertEqual(self.req("POST", "/moi/api/action", '{"type":"proposer"}', Origin=O, X_Pipeline="1", Content_Type="application/json")[0].status, 202)
-    test_refus = test_trop = test_action
+        r = self.req("GET", "/moi", **self.MOI)[0]; self.assertEqual((r.status, r.getheader("Location")), (308, "/moi/")); self.assertEqual(self.lire("/moi/", "/moi/app.js", "/moi/data.json", **self.MOI), [200] * 3)
+        self.assertEqual(self.lire("/", "/data.json", "/moix/data.json", "/moi/../data.json", **self.MOI), [404] * 4)
+    def test_chemins_interdits(self): self.assertEqual(self.lire("/moi/../secret.json", "/moi/%2e%2e/secret.json", "/moi/.git/config", "/moi/absent.js", **self.MOI), [404] * 4)
+    def test_action(self): self.assertEqual(self.agir(**self.MOI), 400); self.assertEqual(self.poster(**self.MOI), 202); self.assertEqual(len(self.depots()), 1)
+    def test_refus(self):
+        for n, h in {"sans connexion": {}, "autre compte": {"X_Forwarded_Email": "autre@exemple.test"}, "adresse vide": {"X_Forwarded_Email": ""}, "adresse qui contient la bonne": {"X_Forwarded_Email": "moi@exemple.test.pirate.test"}, "deux adresses": {"X_Forwarded_Email": "moi@exemple.test, autre@exemple.test"}, "autre en-tête": {"X_Forwarded_User": "moi@exemple.test"}}.items():
+            with self.subTest(n): self.assertEqual(self.lire("/moi", "/moi/", "/moi/app.js", "/moi/data.json", **h), [403] * 4); self.assertEqual(self.poster(**h), 403)
+        self.assertEqual([self.poster(**self.MOI, Origin="https://autre.test"), self.poster(**self.MOI, X_Pipeline="0")], [403, 403])
+        self.assertEqual(self.depots(), []); self.assertFalse((self.b / "vu").exists())
+    def test_trop(self): self.assertEqual([self.poster(**self.MOI) for _ in range(31)][-2:], [202, 429])
 
 if __name__ == "__main__": unittest.main()

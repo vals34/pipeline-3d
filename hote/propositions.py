@@ -3,7 +3,7 @@
   propositions.py liste [--toutes]       propositions.py voir N
   propositions.py accepter N "réponse"   (remplace le pipeline par la version proposée)
   propositions.py refuser N "raison"     propositions.py repondre N "texte"  (sans décider)
-Le texte vient de quiconque possède le code d'accès : c'est une demande, pas une autorisation pour une action sensible."""
+Le texte vient du compte Google autorisé sur la page : c'est une demande, pas une autorisation pour une action sensible."""
 import json, sys
 from collecte import atelier
 from actions import ecrire
