@@ -39,7 +39,7 @@ La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire r
 ## Installer chez toi
 
 1. Copie `config.exemple.json` en `config.json` et adapte-le.
-2. Protège `/moi/` : `google_client` (identifiant OAuth, retour `https://TON-SITE/__garde/retour`) et `google_comptes` (les seules adresses acceptées), ou bien `middleware`, une authentification Traefik déjà en place. **L'une des deux est obligatoire** : cet espace montre des dépôts privés et accepte des actions. La vitrine ne reçoit ni nom, ni titre, ni lien.
+2. Protège `/moi/` : `google_client` (identifiant OAuth, retour `https://TON-SITE/__garde/retour`) et `google_comptes` (les seules adresses acceptées), ou bien `middleware`, une authentification Traefik déjà en place, écrite `NAMESPACE-NOM@kubernetescrd` (par exemple `mon-espace-mon-auth@kubernetescrd`). **L'une des deux est obligatoire** : cet espace montre des dépôts privés et accepte des actions. La vitrine ne reçoit ni nom, ni titre, ni lien.
 3. Lance `python3 deploiement/deployer.py`, puis installe `deploiement/pipeline-collecte.service`.
 
 `hote/collecte.py` lit les fichiers de [Hermes](https://github.com/NousResearch/hermes-agent) et de Claude Code ; pour d'autres agents, c'est le fichier à adapter.
