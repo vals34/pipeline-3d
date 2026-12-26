@@ -12,3 +12,18 @@ jobs:
       - run: python -m unittest discover -s tests
       - run: for f in site/*.js; do node --check "$f"; done
       - run: node tests/convoyeurs.mjs
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node outils/capture.mjs demo
+      - name: vitrine publique sans modification possible
+        if: ${{ !cancelled() }}
+        run: |
+          python outils/donnees_vitrine.py "$RUNNER_TEMP/vitrine"
+          node outils/vitrine.mjs "$RUNNER_TEMP/vitrine"
