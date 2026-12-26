@@ -52,6 +52,21 @@ class Actions(unittest.TestCase):
         self.assertEqual(e, ["ok"] * 8 + ["refus"]); self.assertEqual(len(self.issues), 8)
     def test_jamais_deux_fois(self):
         self.poster({"type": "enregistrer", "pipeline": pipe()}); self.poster({"type": "lancer", "id": "p1"}); self.n -= 1; self.poster({"type": "lancer", "id": "p1"}); self.assertEqual(len(self.issues), 1)
+    def test_coupure(self):
+        class Coupure(BaseException): pass   # comme un arrêt du programme : « except Exception » ne la voit pas
+        self.poster({"type": "enregistrer", "pipeline": pipe()}); normale = self.at.issue
+        def coupee(*a): normale(*a); raise Coupure
+        self.at.issue = coupee; i = f"{self.n + 1:032x}"
+        with self.assertRaises(Coupure): self.poster({"type": "lancer", "id": "p1"})
+        etat = lambda at: next(r for r in at.resultats() if r["id"] == i)
+        self.assertEqual(etat(self.at)["etat"], "en_cours")
+        at = Atelier(self.d / "etat", self.d / "boite", R / "site/principal.json", None, lambda: [{"nom": "moi/boutique"}], normale)   # redémarrage
+        self.assertEqual(at.relever(), 1)   # non nul : la collecte publie aussitôt le nouvel état
+        self.assertEqual(etat(at)["etat"], "interrompu"); self.assertIn("avant de recommencer", etat(at)["message"])
+        self.assertEqual(len(self.issues), 1); self.assertEqual(list((self.d / "boite").iterdir()), []); self.assertEqual(at.relever(), 0)
+    def test_ancienne_action_bloquee(self):
+        self.at.resultat({"id": "d" * 32, "ts": 1, "etat": "en_cours", "message": "En cours"})   # son dépôt a déjà été retiré
+        self.assertEqual(self.at.relever(), 1); self.assertEqual(self.at.resultats()[0]["etat"], "interrompu")
     def test_depots_pieges(self):
         b = self.d / "boite"; secret = self.d / "secret"; secret.write_text("{}"); os.symlink(secret, b / ("a" * 32 + ".json")); os.mkfifo(b / ("b" * 32 + ".json")); (b / ("c" * 32 + ".json")).write_text("x" * 70000); (b / "autre.json").write_text("{}")
         self.assertEqual(self.at.relever(), 3); self.assertEqual({r["etat"] for r in self.at.resultats()}, {"refus"}); self.assertTrue(secret.exists())

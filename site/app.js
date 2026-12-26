@@ -50,10 +50,10 @@ async function agir(a) {
   if (demo) { const r = await demo.agir(a); await lire(); return r; }
   const r = await fetch('api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pipeline': '1' }, body: JSON.stringify(a) }), j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erreur || 'envoi impossible');
-  for (let i = 0; i < 25; i++) { await new Promise(k => setTimeout(k, 1200)); await lire(); const x = D.resultats.find(x => x.id === j.id); if (x && x.etat !== 'en_cours') { if (x.etat === 'ok') return x; throw new Error(x.message); } }
+  for (let i = 0; i < 25; i++) { await new Promise(k => setTimeout(k, 1200)); await lire(); const x = D.resultats.find(x => x.id === j.id); if (x && x.etat !== 'en_cours') { if (x.etat === 'ok') return x; throw Object.assign(new Error(x.message), { interrompu: x.etat === 'interrompu' }); } }
   throw new Error('pas encore de réponse du serveur : vérifie dans une minute avant de recommencer');
 }
-let occupe = false; const envoyer = async (a, apres) => { if (occupe) return; occupe = true; toast('Envoi…'); panneau(); try { const r = await agir(a); occupe = false; apres?.(r); toast(r.message); } catch (e) { toast('Refusé : ' + e.message); } occupe = false; rendre(); panneau(); };
+let occupe = false; const envoyer = async (a, apres) => { if (occupe) return; occupe = true; toast('Envoi…'); panneau(); try { const r = await agir(a); occupe = false; apres?.(r); toast(r.message); } catch (e) { toast(e.interrompu ? e.message : 'Refusé : ' + e.message); } occupe = false; rendre(); panneau(); };
 
 /* ---- Pipelines ---- */
 function ouvrir(i) {

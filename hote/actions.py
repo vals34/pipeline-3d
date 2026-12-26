@@ -4,6 +4,7 @@ from modele import Refus, SECRET, ident, pipeline, resume, texte
 
 FICHIER = re.compile(r"[0-9a-f]{32}\.json")
 MAX_LANCES = 8     # par 24 h
+INTERROMPUE = "Action interrompue par une coupure : vérifie si elle a abouti avant de recommencer"
 
 def lire(f, defaut):
     try: return json.loads(f.read_text())
@@ -52,6 +53,9 @@ class Atelier:
     def relever(self):
         """Traite les dépôts en attente ; renvoie leur nombre."""
         n = 0
+        # rien n'est encore commencé ici : une action « en cours » date d'avant une coupure. On ignore où elle s'est arrêtée, donc on ne la relance pas
+        for r in self.resultats():
+            if r["etat"] == "en_cours": self.resultat({**r, "etat": "interrompu", "message": INTERROMPUE}); n += 1
         for f in sorted((p for p in self.boite.iterdir() if FICHIER.fullmatch(p.name)), key=lambda p: p.lstat().st_mtime):
             i = f.stem; r = {"id": i, "ts": int(time.time())}
             if any(x["id"] == i for x in self.resultats()): f.unlink(); continue
