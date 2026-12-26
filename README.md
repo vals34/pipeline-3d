@@ -49,8 +49,11 @@ La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire r
 ```sh
 npm test                                  # règles, actions, serveur
 node tests/convoyeurs.mjs                 # tracé des convoyeurs
-node outils/vitrine.mjs                   # la vitrine ne montre rien de privé et demande de se connecter
+python3 outils/donnees_vitrine.py /tmp/v  # données publiques inventées pour la ligne suivante
+node outils/vitrine.mjs /tmp/v            # la vitrine ne montre rien de privé et demande de se connecter
 node outils/capture.mjs demo              # parcours complet dans un navigateur (Playwright)
 ```
+
+Tout est lancé par GitHub à chaque envoi et à chaque pull request.
 
 Licence MIT avec exclusion d'Anthropic (voir `LICENSE`). Bibliothèques incluses : voir `site/vendor/LICENCES.txt`.

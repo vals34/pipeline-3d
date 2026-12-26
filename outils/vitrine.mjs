@@ -1,7 +1,7 @@
 // Vérifie la vitrine : rien à modifier ni à lire sans se connecter, même avec un ancien brouillon. node outils/vitrine.mjs [dossier des données publiques]
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'), R = new URL('..', import.meta.url).pathname, PORT = 18400 + process.pid % 400;
-const s = spawn('python3', [R + 'serveur/serveur.py'], { env: { ...process.env, SITE: R + 'site', DONNEES: process.argv[2] || process.env.HOME + '/.local/state/pipeline-3d/vitrine', PORT }, stdio: 'inherit' }); await new Promise(r => setTimeout(r, 700));
+const s = spawn('python3', [R + 'serveur/serveur.py'], { env: { ...process.env, SITE: R + 'site', DONNEES: process.argv[2] || process.env.HOME + '/.local/state/pipeline-3d/vitrine', PORT }, stdio: 'inherit' }); for (let i = 0; i < 100 && !await fetch(`http://127.0.0.1:${PORT}/sante`).then(r => r.ok, () => false); i++) await new Promise(r => setTimeout(r, 100));
 const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let ko = 0; const ok = (n, v) => { if (!v) ko++; console.log(v ? 'ok' : 'ÉCHEC', n); };
 try { for (const [w, h] of [[1280, 800], [390, 844]]) { const p = await b.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }); p.on('pageerror', e => { ko++; console.log('ERREUR', e.message); });
   await p.addInitScript(() => { localStorage.setItem('pl-brouillons', '["p-x"]'); localStorage.setItem('pl-dernier', '"p-x"'); localStorage.setItem('pl-brouillon-p-x', JSON.stringify({ id: 'p-x', nom: 'Brouillon', blocs: [], liens: [] })); });
