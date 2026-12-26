@@ -1,5 +1,5 @@
 """Traite sur la machine hôte les actions déposées par la page (dossier boite/). La page, elle, n'a ni jeton ni accès au serveur."""
-import datetime, json, os, pathlib, re, stat, subprocess, tempfile, time
+import contextlib, datetime, fcntl, json, os, pathlib, re, stat, subprocess, tempfile, time
 from modele import Refus, SECRET, ident, pipeline, resume, texte
 
 FICHIER = re.compile(r"[0-9a-f]{32}\.json")
@@ -26,7 +26,19 @@ class Atelier:
         self.etat, self.boite, self.journal, self.depots, self.issue = etat, boite, journal, depots, issue
         for d in (etat, boite): d.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.fp, self.fq, self.fr = etat / "pipelines.json", etat / "propositions.json", etat / "resultats.json"
-        if not self.fp.exists(): ecrire(self.fp, [json.loads(principal.read_text())])
+        self.tenu = 0
+        with self.verrou():
+            if not self.fp.exists(): ecrire(self.fp, [json.loads(principal.read_text())])
+
+    @contextlib.contextmanager
+    def verrou(self):
+        """Un seul programme à la fois entre une lecture et l'écriture qui en dépend (la collecte et propositions.py partagent ces fichiers).
+        Réentrant. À ne pas tenir pendant un appel réseau. Le système le libère si le programme meurt."""
+        if self.tenu: yield; return
+        with open(os.open(self.etat / ".verrou", os.O_RDWR | os.O_CREAT, 0o600), "r+") as h:
+            fcntl.flock(h, fcntl.LOCK_EX); self.tenu = 1
+            try: yield
+            finally: self.tenu = 0
 
     def pipelines(self): return lire(self.fp, [])
     def propositions(self): return lire(self.fq, [])
@@ -69,12 +81,13 @@ class Atelier:
         return p
 
     def garder(self, p):
-        l = self.pipelines(); k = next((n for n, x in enumerate(l) if x["id"] == p["id"]), None)
-        if k is None:
-            if sum(not x.get("supprime") for x in l) >= 30: raise Refus("30 pipelines au plus")
-            l.append(p)
-        else: l[k] = {**{c: l[k][c] for c in ("demandes",) if c in l[k]}, **p}
-        ecrire(self.fp, l)
+        with self.verrou():
+            l = self.pipelines(); k = next((n for n, x in enumerate(l) if x["id"] == p["id"]), None)
+            if k is None:
+                if sum(not x.get("supprime") for x in l) >= 30: raise Refus("30 pipelines au plus")
+                l.append(p)
+            else: l[k] = {**{c: l[k][c] for c in ("demandes",) if c in l[k]}, **p}
+            ecrire(self.fp, l)
 
     def faire(self, a, i):
         t = a.get("type")
@@ -83,16 +96,19 @@ class Atelier:
             if p["id"] == "principal": raise Refus("le circuit principal se modifie par une proposition")
             self.garder({**p, "maj": int(time.time())}); return {"message": "Pipeline enregistré"}
         if t in ("supprimer", "restaurer"):
-            p = self.trouver(ident(a.get("id")))
-            if p["id"] == "principal": raise Refus("le circuit principal ne se supprime pas")
-            self.garder({**p, "supprime": t == "supprimer"}); return {"message": "Pipeline retiré" if t == "supprimer" else "Pipeline remis"}
+            with self.verrou():
+                p = self.trouver(ident(a.get("id")))
+                if p["id"] == "principal": raise Refus("le circuit principal ne se supprime pas")
+                self.garder({**p, "supprime": t == "supprimer"})
+            return {"message": "Pipeline retiré" if t == "supprimer" else "Pipeline remis"}
         if t == "proposer":
             p, msg = pipeline(a.get("pipeline")), texte(a.get("message", ""), 2000)
-            avant = next((x for x in self.pipelines() if x["id"] == p["id"] and not x.get("supprime")), None); d = resume(avant, p)
-            if p["id"] != "principal": self.garder({**p, "maj": int(time.time())})
-            q = self.propositions(); num = max([x["num"] for x in q], default=0) + 1
-            q.append({"num": num, "ts": int(time.time()), "pipeline": p["id"], "nom": p["nom"], "resume": d, "message": msg, "etat": "envoyee", "reponse": "", "contenu": p})
-            ecrire(self.fq, q[-200:])
+            with self.verrou():
+                avant = next((x for x in self.pipelines() if x["id"] == p["id"] and not x.get("supprime")), None); d = resume(avant, p)
+                if p["id"] != "principal": self.garder({**p, "maj": int(time.time())})
+                q = self.propositions(); num = max([x["num"] for x in q], default=0) + 1
+                q.append({"num": num, "ts": int(time.time()), "pipeline": p["id"], "nom": p["nom"], "resume": d, "message": msg, "etat": "envoyee", "reponse": "", "contenu": p})
+                ecrire(self.fq, q[-200:])
             self.noter(f"PROPOSITION {num} (page pipeline)", f"« {p['nom']} » : {d}. Message : {msg or 'aucun'}. Détail : hote/propositions.py voir {num}")
             return {"message": f"Proposition {num} transmise à Claude"}
         if t == "lancer":
@@ -105,7 +121,9 @@ class Atelier:
             if len(l) >= MAX_LANCES: raise Refus(f"{MAX_LANCES} lancements par jour au plus")
             ecrire(f, l + [int(time.time())])
             url, cle = self.issue(p["depot"], p["nom"], corps(p))
-            self.garder({**p, "demandes": (p.get("demandes", []) + [{"cle": cle, "url": url, "ts": int(time.time())}])[-20:]})
+            with self.verrou():
+                p = self.trouver(p["id"])   # relu : une proposition a pu être acceptée pendant l'appel à GitHub
+                self.garder({**p, "demandes": (p.get("demandes", []) + [{"cle": cle, "url": url, "ts": int(time.time())}])[-20:]})
             return {"message": "Lancé : la boucle le prend dans 5 minutes environ", "url": url}
         raise Refus("action inconnue")
 
