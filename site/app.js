@@ -16,13 +16,12 @@ const nu = p => ({ id: p.id, nom: p.nom, depot: p.depot || '', objectif: p.objec
 const serveur = i => D.pipelines.find(p => p.id === i), change = () => { const s = serveur(id); return !s || JSON.stringify(nu(s)) !== JSON.stringify(nu(P)); };
 let minuteur; const toast = (t, action, f) => { $('toast').replaceChildren(t, action ? bouton(action, () => { $('toast').replaceChildren(); f(); }) : ''); clearTimeout(minuteur); minuteur = setTimeout(() => $('toast').replaceChildren(), action ? 9000 : 5000); };
 
-let S; try { S = creerScene($('scene'), { choix, deplace, lien: relier }); } catch { $('scene').append(el('p', 'petit', 'La 3D n’est pas disponible sur cet appareil. Le suivi reste à jour ci-contre.')); const rien = () => { }; S = new Proxy({}, { get: (_, k) => k === 'vignettes' ? () => ({}) : k === 'centre' ? () => ({ x: 0, z: 0 }) : k === 'trajet' ? async () => { } : rien }); }
+let anime = !local.lire('fige'), S; try { S = creerScene($('scene'), { choix, deplace, lien: relier }, anime); } catch { $('scene').append(el('p', 'petit', 'La 3D n’est pas disponible sur cet appareil. Le suivi reste à jour ci-contre.')); const rien = () => { }; S = new Proxy({}, { get: (_, k) => k === 'vignettes' ? () => ({}) : k === 'centre' ? () => ({ x: 0, z: 0 }) : k === 'trajet' ? async () => { } : rien }); }
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') window.__scene = S;
 
-/* ---- Style ---- */
-let habit = new URLSearchParams(location.search).get('style') || local.lire('habit') || 'erekir'; if (habit !== 'croquis') habit = 'erekir';
-function habiller(n) { habit = n; document.documentElement.dataset.style = n; $('style').textContent = (innerWidth < 480 ? '' : 'Style ') + (n === 'erekir' ? 'Croquis' : 'Erekir'); S.style(n); $('palette').replaceChildren(); if (edition) palette(); }
-$('style').onclick = () => { habiller(habit === 'erekir' ? 'croquis' : 'erekir'); local.ecrire('habit', habit); };
+/* ---- Animations ---- */
+function animer(v) { anime = v; $('anime').textContent = v ? 'Pause' : 'Animer'; $('anime').title = v ? 'Figer les animations' : 'Relancer les animations'; S.animer(v); }
+$('anime').onclick = () => { animer(!anime); local.ecrire('fige', !anime); };
 
 /* ---- Connexion : en public, tout ce qui est réservé propose de se connecter ---- */
 const ouvrirSession = async () => { let ok = false; try { ok = (await fetch('/moi/data.json', { cache: 'no-store' })).ok; } catch { /* hors ligne */ } location.href = ok || !D.google ? '/moi/' : '/__garde/entrer?suite=%2Fmoi%2F'; };
@@ -104,7 +103,7 @@ function etats() {
 }
 function phrase(vif) {
   const a = D.agents.filter(x => x.actif), h = a.find(x => x.role !== 'Claude') || a[0], pro = D.crons.find(c => c.nom === 'radar-issue-fix')?.prochaine;
-  $('phrase').textContent = voyage ? voyage === true ? '' : voyage : edition ? (reliant ? 'Touche le bloc d’arrivée' : 'Glisse un bloc, tire la boule violette pour relier') : vif?.f.etat === 'debut' ? `${D.public ? 'Une demande' : court(vif.cle)}\u00a0: ${FAIRE[vif.f.etape]}` : id !== 'principal' ? P.nom : h ? `${h.role} travaille` : pro ? `Tout est calme. Prochaine vérification à ${heure(pro)}` : 'Tout est calme';
+  $('phrase').textContent = voyage ? voyage === true ? '' : voyage : edition ? (reliant ? 'Touche le bloc d’arrivée' : 'Glisse un bloc, tire la boule jaune pour relier') : vif?.f.etat === 'debut' ? `${D.public ? 'Une demande' : court(vif.cle)}\u00a0: ${FAIRE[vif.f.etape]}` : id !== 'principal' ? P.nom : h ? `${h.role} travaille` : pro ? `Tout est calme. Prochaine vérification à ${heure(pro)}` : 'Tout est calme';
 }
 
 /* ---- Affichage ---- */
@@ -159,5 +158,5 @@ function panneau() {
 }
 $('tirette').onclick = () => { const g = $('panneau').classList.toggle('grand'); $('tirette').textContent = g ? 'Réduire' : 'Agrandir'; $('tirette').setAttribute('aria-expanded', g); };
 addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dialogue').open) return; if (e.key === 'Escape') { reliant = null; choix(null); phrase(); } if (!edition) return; if (choisi && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); retirer(choisi); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? remonter(refaire, hist) : remonter(hist, refaire); } });
-habiller(habit); let tour; const boucle = async () => { clearTimeout(tour); if (document.hidden) return; await lire(); tour = setTimeout(boucle, D?.public ? 15000 : 4000); };
+animer(anime); let tour; const boucle = async () => { clearTimeout(tour); if (document.hidden) return; await lire(); tour = setTimeout(boucle, D?.public ? 15000 : 4000); };
 document.addEventListener('visibilitychange', boucle); boucle();

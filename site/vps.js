@@ -1,6 +1,6 @@
 // État du serveur, façon btop. Ne lit rien tant que la page est cachée.
 const $ = s => document.querySelector(s), lire = k => { try { return JSON.parse(localStorage.getItem('pl-' + k)); } catch { return null; } };
-const params = new URLSearchParams(location.search); let habit = params.get('style') || lire('habit') || 'erekir'; if (habit !== 'croquis') habit = 'erekir'; document.documentElement.dataset.style = habit;
+const params = new URLSearchParams(location.search);
 const el = (t, c = '', ...e) => { const n = document.createElement(t); if (c) n.className = c; n.append(...e); return n; };
 const nb = (v, d = 1) => v.toLocaleString('fr-FR', { maximumFractionDigits: d }), pc = v => nb(v, v < 10 ? 1 : 0) + ' %';
 const octets = v => { let i = 0; while (v >= 1000 && i < 4) { v /= 1024; i++; } return nb(v, v < 10 && i ? 1 : 0) + ' ' + ['o', 'Ko', 'Mo', 'Go', 'To'][i]; }, debit = v => octets(v) + '/s';
