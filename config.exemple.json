@@ -6,5 +6,6 @@
  "depots": "~/work/infra-radar/infra/repos.json",
  "journal": "",
  "google_client": "",
- "google_comptes": []
+ "google_comptes": [],
+ "middleware": ""
 }
