@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Serveur</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icone.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="vps.css"></head><body>
+<div id="alerte" role="status"></div>
+<header><h1>Serveur</h1><p id="resume"></p><label id="rythme">Mise à jour <select><option value="2">2 s</option><option value="5">5 s</option><option value="30">30 s</option></select></label><a id="retour" href="./">Voir le circuit</a></header>
+<main id="mesures" hidden>
+<section class="cadre" id="cpu"><h2>Processeur <b></b></h2><div class="courbe"></div><div id="coeurs"></div><p class="petit"></p></section>
+<section class="cadre" id="memoire"><h2>Mémoire <b></b></h2><div class="courbe"></div><dl></dl></section>
+<section class="cadre" id="disques"><h2>Disques</h2><div id="volumes"></div><div class="paire"><div><h3>Lecture <b></b></h3><div class="courbe"></div></div><div><h3>Écriture <b></b></h3><div class="courbe"></div></div></div></section>
+<section class="cadre" id="reseau"><h2>Réseau</h2><div class="paire"><div><h3>Reçu <b></b></h3><div class="courbe"></div></div><div><h3>Envoyé <b></b></h3><div class="courbe"></div></div></div><p class="petit"></p></section>
+<section class="cadre" id="processus"><h2>Processus <b></b></h2><input id="filtre" type="search" placeholder="Filtrer par nom, compte ou PID" aria-label="Filtrer les processus" autocomplete="off"><button id="tous" type="button" aria-pressed="false">Tout afficher</button>
+<div class="table" tabindex="0" role="region" aria-label="Liste des processus"><table><thead><tr></tr></thead><tbody></tbody></table></div></section>
+<p class="petit" id="conso"></p>
+</main>
+<div id="bulle" hidden></div>
+<script type="module" src="vps.js"></script><noscript>Cette page a besoin de JavaScript.</noscript></body></html>

@@ -25,6 +25,9 @@ class Serveur(unittest.TestCase):
         for x in l + [l[0].split("/")[0] + "/scene.js"]: r = self.req("GET", f"{p}/{x}")[0]; self.assertEqual((r.status, "immutable" in r.getheader("Cache-Control")), (200, True))
         self.assertEqual(self.req("GET", p + "/")[0].getheader("Cache-Control"), "no-cache")
         for x in ("/v-000000000000/app.js", "/" + l[0].split("/")[0] + "/../secret.json", "/" + l[0].split("/")[0] + "/data.json"): r = self.req("GET", p + x)[0]; self.assertEqual((r.status, r.getheader("Cache-Control")), (404, "no-store"))
+    def test_serveur(self):
+        p = getattr(self, "prefixe", ""); h = self.req("GET", p + "/vps.html")[1].decode(); self.assertEqual(len(re.findall(r'(?:href|src)="v-[0-9a-f]{12}/(?:icone.svg|style.css|vps.css|vps.js)"', h)), 4)
+        self.assertEqual(self.req("GET", p + "/vps.json")[0].status, 404); self.assertEqual((self.b / "vu-vps").exists(), "BOITE" in self.env())
     def test_chemins_interdits(self):
         for u in ("/../secret.json", "/%2e%2e/secret.json", "//etc/passwd", "/.git/config", "/absent.js", "/vendor", "/boite"):
             with self.subTest(u): self.assertEqual(self.req("GET", u)[0].status, 404)

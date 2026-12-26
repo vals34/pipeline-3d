@@ -23,6 +23,7 @@ Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration
 - **Éclater** une machine : touche un bloc.
 - **Créer un pipeline** : glisse des blocs, tire la boule violette pour relier. Annuler et rétablir compris.
 - **Proposer à Claude** une modification : elle arrive dans son journal, sa réponse s'affiche sur la page.
+- **Surveiller le serveur** (`/moi/vps.html`, propriétaire seulement) : processeur, mémoire, disques, réseau et processus, façon btop et économe en données (rythme réglable, pause quand la page est cachée). Essai sans serveur : `vps.html?demo`.
 - **Lancer** un pipeline : une issue GitHub est créée et la boucle autonome la traite.
 
 ## Comment ça marche
