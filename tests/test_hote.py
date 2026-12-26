@@ -1,4 +1,4 @@
-import json, os, pathlib, sys, tempfile, unittest
+import json, os, pathlib, subprocess, sys, tempfile, unittest
 R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / "hote"))
 from actions import Atelier, corps
 from modele import Refus, pipeline, resume
@@ -57,6 +57,44 @@ class Actions(unittest.TestCase):
         self.assertEqual(self.at.relever(), 3); self.assertEqual({r["etat"] for r in self.at.resultats()}, {"refus"}); self.assertTrue(secret.exists())
     def test_ordre_avec_boucle(self):
         self.assertIn("1. **Issue**", corps(pipeline(pipe(liens=[{"de": "a", "vers": "b"}, {"de": "b", "vers": "a"}]))))
+
+class Simultane(unittest.TestCase):
+    """La collecte (ici) et propositions.py (autre processus) écrivent en même temps dans le même dossier."""
+    N = 60
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); self.d = pathlib.Path(t.name); self.n = 0
+        self.conf = self.d / "c.json"; self.conf.write_text(json.dumps({"compte": "moi", "etat": str(self.d / "etat"), "boite": str(self.d / "boite")}))
+        self.at = Atelier(self.d / "etat", self.d / "boite", R / "site/principal.json", depots=lambda: [{"nom": "moi/boutique"}], issue=self.issue)
+    def issue(self, depot, titre, texte): return f"https://github.com/{depot}/issues/1", f"{depot}#1"
+    def poster(self, a):
+        self.n += 1; i = f"{self.n:032x}"; (self.d / "boite" / f"{i}.json").write_text(json.dumps(a)); self.at.relever()
+        r = next(r for r in self.at.resultats() if r["id"] == i); self.assertEqual(r["etat"], "ok", r)
+    def commande(self, code):
+        """Lance propositions.py dans un autre processus et attend qu'il soit prêt à écrire."""
+        p = subprocess.Popen([sys.executable, "-c", "import sys, contextlib, io; from propositions import main; print('pret', flush=True); sys.stdin.readline()\nwith contextlib.redirect_stdout(io.StringIO()):\n " + code],
+                             env={**os.environ, "PIPELINE_CONFIG": str(self.conf), "PYTHONPATH": str(R / "hote")}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.communicate); self.addCleanup(p.kill); self.assertEqual(p.stdout.readline(), "pret\n"); return p
+    def partir(self, p): p.stdin.write("\n"); p.stdin.flush()
+    def test_aucune_proposition_perdue(self):
+        for _ in range(self.N): self.poster({"type": "proposer", "pipeline": pipe(id="principal"), "message": "avant"})
+        p = self.commande(f"for n in range(1, {self.N + 1}): assert main(['repondre', str(n), f'réponse {{n}}']) == 0"); self.partir(p)
+        for _ in range(self.N): self.poster({"type": "proposer", "pipeline": pipe(id="principal"), "message": "pendant"})
+        self.assertEqual(p.wait(60), 0); q = self.at.propositions()
+        self.assertEqual([x["num"] for x in q], list(range(1, 2 * self.N + 1)))
+        self.assertEqual([x["reponse"] for x in q[:self.N]], [f"réponse {n}" for n in range(1, self.N + 1)])
+    def test_aucun_pipeline_perdu(self):
+        for n in range(12): self.poster({"type": "proposer", "pipeline": pipe(id=f"a{n}", nom="proposé"), "message": ""}); self.poster({"type": "enregistrer", "pipeline": pipe(id=f"a{n}", nom="autre")})
+        p = self.commande("for n in range(1, 13): assert main(['accepter', str(n), 'oui']) == 0"); self.partir(p)
+        for n in range(12): self.poster({"type": "enregistrer", "pipeline": pipe(id=f"b{n}")})
+        self.assertEqual(p.wait(60), 0); noms = {x["id"]: x["nom"] for x in self.at.pipelines()}
+        for n in range(12): self.assertEqual((noms.get(f"a{n}"), noms.get(f"b{n}")), ("proposé", "Boutique"))
+    def test_accepter_pendant_un_lancement(self):
+        """GitHub peut mettre une minute à répondre : une version acceptée entre-temps reste, et la commande n'attend pas."""
+        self.poster({"type": "enregistrer", "pipeline": pipe()}); self.poster({"type": "proposer", "pipeline": pipe(nom="Version acceptée"), "message": ""}); self.poster({"type": "enregistrer", "pipeline": pipe()})
+        def issue(*a):
+            p = self.commande("assert main(['accepter', '1', 'oui']) == 0"); self.partir(p); self.assertEqual(p.wait(20), 0); return self.issue(*a)
+        self.at.issue = issue; self.poster({"type": "lancer", "id": "p1"})
+        x = self.at.trouver("p1"); self.assertEqual((x["nom"], len(x["demandes"])), ("Version acceptée", 1))
 
 class Publique(unittest.TestCase):
     def test_rien_de_prive(self):
