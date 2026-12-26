@@ -2,11 +2,9 @@
 
 Un circuit d'agents en 3D : on le regarde tourner, on ouvre chaque machine en vue éclatée, on ajoute des blocs et on propose des changements à Claude.
 
-![Aperçu avec des données inventées](docs/apercu.png)
+![Aperçu avec des données inventées](docs/erekir.png)
 
-Deux styles : **Erekir** (par défaut), une usine en pixels inspirée de Mindustry (aucun fichier du jeu n'est utilisé), et **croquis**, dessiné à la main.
-
-![Style Erekir](docs/erekir.png)
+Le décor est une usine en pixels inspirée d'Erekir, dans Mindustry (aucun fichier du jeu n'est utilisé). Le bouton « Pause » fige les animations.
 
 ## Essayer
 
@@ -21,7 +19,7 @@ Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration
 - **Deux vues** : une vitrine publique où noms, titres et liens sont masqués (le serveur ne les envoie pas), et `/moi/` pour le propriétaire, derrière son authentification.
 - **Suivre** chaque agent en direct : ce qu'il fait, pour quelle demande, à quelle étape.
 - **Éclater** une machine : touche un bloc.
-- **Créer un pipeline** : glisse des blocs, tire la boule violette pour relier. Annuler et rétablir compris.
+- **Créer un pipeline** : glisse des blocs, tire la boule jaune pour relier. Annuler et rétablir compris.
 - **Proposer à Claude** une modification : elle arrive dans son journal, sa réponse s'affiche sur la page.
 - **Surveiller le serveur** (`/moi/vps.html`, propriétaire seulement) : processeur, mémoire, disques, réseau et processus, façon btop et économe en données (rythme réglable, pause quand la page est cachée). Essai sans serveur : `vps.html?demo`.
 - **Lancer** un pipeline : une issue GitHub est créée et la boucle autonome la traite.
@@ -30,13 +28,13 @@ Ouvre <http://localhost:8000> : sans serveur, la page affiche une démonstration
 
 | Dossier | Rôle |
 |---|---|
-| `site/` | la page (three.js, anime.js, police Virgil), sans étape de construction |
+| `site/` | la page (three.js, anime.js, police Pixelify Sans), sans étape de construction |
 | `serveur/` | sert la page et dépose les actions dans un dossier ; n'a ni jeton ni sortie réseau |
 | `garde/` | connexion avec Google devant `/moi/`, seuls les comptes choisis sont acceptés |
 | `hote/` | rassemble les données, vérifie chaque action, puis agit |
 | `deploiement/` | mise en ligne sur K3s et service systemd |
 
-La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire regarde. L'image n'est redessinée que si quelque chose bouge.
+La collecte passe toutes les 30 secondes, ou 4 secondes quand le propriétaire regarde. L'image n'est plus redessinée quand la page est cachée ou en pause.
 
 ## Installer chez toi
 

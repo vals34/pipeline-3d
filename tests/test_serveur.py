@@ -21,7 +21,7 @@ class Serveur(unittest.TestCase):
         self.assertEqual(self.req("GET", "/", If_None_Match=r.getheader("ETag"))[0].status, 304)
         self.assertEqual(self.req("GET", "/data.json")[1], b'{"a":1}'); self.assertTrue((self.b / "vu").exists())
     def test_versions(self):
-        p = getattr(self, "prefixe", ""); h = self.req("GET", p + "/")[1].decode(); l = re.findall(r'(?:href|src)="(v-[0-9a-f]{12}/[^"]+)"', h); self.assertEqual(sorted(x.split("/", 1)[1] for x in l), ["app.js", "icone.svg", "style.css", "vendor/virgil.woff2"])
+        p = getattr(self, "prefixe", ""); h = self.req("GET", p + "/")[1].decode(); l = re.findall(r'(?:href|src)="(v-[0-9a-f]{12}/[^"]+)"', h); self.assertEqual(sorted(x.split("/", 1)[1] for x in l), ["app.js", "icone.svg", "style.css", "vendor/pixelify.woff2"])
         for x in l + [l[0].split("/")[0] + "/scene.js"]: r = self.req("GET", f"{p}/{x}")[0]; self.assertEqual((r.status, "immutable" in r.getheader("Cache-Control")), (200, True))
         self.assertEqual(self.req("GET", p + "/")[0].getheader("Cache-Control"), "no-cache")
         for x in ("/v-000000000000/app.js", "/" + l[0].split("/")[0] + "/../secret.json", "/" + l[0].split("/")[0] + "/data.json"): r = self.req("GET", p + x)[0]; self.assertEqual((r.status, r.getheader("Cache-Control")), (404, "no-store"))
