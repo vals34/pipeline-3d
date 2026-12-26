@@ -42,7 +42,7 @@ async function lire() {
       if (r.status === 404 && !D || new URLSearchParams(location.search).has('demo')) { demo = await import('./demo.js'); return lire(); }
       if (!r.ok) throw 0; const t = await r.text(); if (t === brut) return perime(); const d = JSON.parse(t); brut = t; D = d;
     }
-    perime(); $('acces').hidden = !D.public; $('sortir').hidden = !D.google || !!D.public; if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
+    perime(); $('acces').hidden = !D.public; $('vps').hidden = !!D.public; $('sortir').hidden = !D.google || !!D.public; if (!P) ouvrir(local.lire('dernier') || 'principal'); rendre();
   } catch (e) { alerte('Données illisibles. Recharge la page : ta connexion a peut-être expiré.'); if (e) console.error(e); }
 }
 const alerte = t => { if ($('alerte').textContent !== t) $('alerte').textContent = t; }, debut = Date.now();

@@ -5,6 +5,7 @@ Aucun texte de message ni de brief n'est repris : titres d'issues, noms, dates, 
 import argparse, datetime, fcntl, hashlib, json, os, pathlib, re, sqlite3, subprocess, time
 from actions import Atelier, ecrire
 from modele import SECRET
+import vps
 
 H = pathlib.Path.home(); ICI = pathlib.Path(__file__).resolve().parent
 CONF = json.loads(pathlib.Path(os.environ.get("PIPELINE_CONFIG", ICI.parent / "config.json")).read_text())
@@ -229,7 +230,7 @@ def principal():
     at = atelier(); vu = at.boite / "vu"
     if not a.boucle:
         at.relever(); d = passe(); print({k: len(v) if isinstance(v, (list, dict)) else v for k, v in d.items()}, d["sources"]); return
-    der = 0
+    der = 0; vps.suivre(ETAT, at.boite)
     while True:
         try:
             regarde = vu.exists() and time.time() - vu.stat().st_mtime < 25

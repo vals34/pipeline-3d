@@ -31,9 +31,9 @@ class H(BaseHTTPRequestHandler):
             u = u[len(PREFIXE):]
         fige = u.startswith(f"/{VERSION}/")
         if fige: u = u[len(VERSION) + 1:]
-        if u == "/data.json" and not fige:
-            f = DONNEES / "data.json"
-            try: BOITE and (BOITE / "vu").touch()      # la collecte n'accélère que si le propriétaire regarde
+        if u in ("/data.json", "/vps.json", "/vps-histoire.json", "/vps-processus.json") and not fige:
+            f = DONNEES / u[1:]
+            try: BOITE and (BOITE / ("vu" if u == "/data.json" else "vu-vps")).touch()      # la collecte n'accélère que si le propriétaire regarde
             except OSError: pass
         else:
             f = (SITE / (u.lstrip("/") or "index.html"))
@@ -47,7 +47,7 @@ class H(BaseHTTPRequestHandler):
         if not c or c[0] != tag:
             try: b = f.read_bytes()
             except OSError: return self.rep(404)
-            if f.name == "index.html": b = re.sub(rb'(href|src)="(?=(?:icone|style|app|vendor/)[^":]*")', rb'\1="' + VERSION.encode() + b"/", b)
+            if f.suffix == ".html": b = re.sub(rb'(href|src)="(?=(?:icone|style|app|vps\.(?:css|js)|vendor/)[^":]*")', rb'\1="' + VERSION.encode() + b"/", b)
             c = (tag, b, None if f.suffix == ".woff2" else gzip.compress(b, 6))
             with verrou: cache[f] = c
         if c[2] and "gzip" in self.headers.get("Accept-Encoding", ""): return self.rep(200, c[2], Content_Encoding="gzip", **ent)
